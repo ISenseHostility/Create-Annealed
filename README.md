@@ -143,6 +143,8 @@ One source tree for every version, with [Stonecutter](https://stonecutter.kikugi
 | `src/main/java/…/platform` | The little that is different on each loader |
 | `src/main/resources` | Recipes, models and tags, written for 1.21.1. `AdaptResources` converts them for the rest |
 
+**Publishing to CurseForge** happens on GitHub, under **Actions → Publish to CurseForge → Run workflow**. It builds the jars and uploads each one with its version, loaders and required mods filled in. Raise `mod.version` and add that version to [`CHANGELOG.md`](CHANGELOG.md) first. The repository needs a secret `CURSEFORGE_TOKEN` and a variable `CURSEFORGE_PROJECT_ID`.
+
 <h2><img src="branding/header-license.png" alt="License" height="66"></h2>
 
 [MIT](LICENSE), code and artwork alike. Use it, change it, put it in your modpack. No need to ask.
