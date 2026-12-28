@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "create_annealed:block/annealing_tunnel"
+    },
+    "axis=x": {
+      "model": "create_annealed:block/annealing_tunnel",
+      "y": 90
+    }
+  }
+}

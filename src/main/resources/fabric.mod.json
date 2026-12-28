@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "create_annealed",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "${description}",
+  "authors": ["${author}"],
+  "contact": {
+    "homepage": "${url}",
+    "sources": "${url}",
+    "issues": "${url}/issues"
+  },
+  "license": "${license}",
+  "icon": "icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.createannealed.platform.fabric.FabricEntry"],
+    "fabric-gametest": ["dev.createannealed.gametest.legacy.GlassTestLoader"],
+    "client": ["dev.createannealed.platform.fabric.${generation}.FabricClientEntry"]
+  },
+  "mixins": ["create_annealed.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.17.2",
+    "fabric-api": "*",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}",
+    "create": "${create}"
+  }
+}

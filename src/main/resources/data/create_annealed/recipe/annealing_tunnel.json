@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "B B",
+    "B B"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "B": {
+      "item": "minecraft:brick"
+    }
+  },
+  "result": {
+    "id": "create_annealed:annealing_tunnel",
+    "count": 4
+  }
+}

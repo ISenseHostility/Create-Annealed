@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P",
+    "G",
+    "T"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/copper"
+    },
+    "G": {
+      "item": "create_annealed:glass_globe"
+    },
+    "T": {
+      "item": "minecraft:torch"
+    }
+  },
+  "result": {
+    "id": "create_annealed:globe_lantern",
+    "count": 1
+  }
+}

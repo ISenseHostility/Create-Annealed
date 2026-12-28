@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "create_annealed:block/molten_glass",
+    "m": "create_annealed:block/molten_glass"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        -0.05,
+        3
+      ],
+      "to": [
+        13,
+        0,
+        13
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#m",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

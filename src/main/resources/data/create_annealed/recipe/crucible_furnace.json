@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C C",
+    "BXB",
+    "BBB"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "B": {
+      "item": "minecraft:brick"
+    },
+    "X": {
+      "item": "create:copper_casing"
+    }
+  },
+  "result": {
+    "id": "create_annealed:crucible_furnace",
+    "count": 1
+  }
+}

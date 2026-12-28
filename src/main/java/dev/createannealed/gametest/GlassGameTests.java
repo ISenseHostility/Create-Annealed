@@ -1,0 +1,421 @@
+package dev.createannealed.gametest;
+
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
+import com.simibubi.create.content.kinetics.belt.behaviour.DirectBeltInputBehaviour;
+import com.simibubi.create.content.kinetics.belt.item.BeltConnectorItem;
+import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
+import com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock;
+import com.simibubi.create.content.logistics.depot.DepotBlockEntity;
+import com.simibubi.create.content.logistics.funnel.BeltFunnelBlock;
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import dev.createannealed.blowing.BlowOutcome;
+import dev.createannealed.blowing.BlowingMachineBlock;
+import dev.createannealed.blowing.BlowingMachineBlockEntity;
+import dev.createannealed.crucible.CrucibleBlockEntity;
+import dev.createannealed.heat.GlassHeat;
+import dev.createannealed.heat.GlassTuning;
+import dev.createannealed.heat.WallThickness;
+import dev.createannealed.item.HeatData;
+import dev.createannealed.item.HotGlassItem;
+import dev.createannealed.registry.ModBlocks;
+import dev.createannealed.registry.ModItems;
+import dev.createannealed.tunnel.AnnealingTunnelBlock;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Builds small glass lines out of real Create parts and checks what falls off the end.
+ * Run them for one target with {@code ./gradlew :1.21.1-neoforge:runGameTestServer}. The loader classes
+ * next to this one hand them to the game.
+ */
+public final class GlassGameTests {
+    private GlassGameTests() {}
+
+    private static final int Z = 2;
+
+    /** Name and time limit in ticks of every test. */
+    public static final Map<String, Test> ALL = new LinkedHashMap<>();
+
+    public record Test(int ticks, Consumer<GameTestHelper> body) {}
+
+    static {
+        ALL.put("cooling_does_not_depend_on_how_often_it_is_read", new Test(100, GlassGameTests::coolingDoesNotDependOnHowOftenItIsRead));
+        ALL.put("open_air_locks_in_full_stress", new Test(100, GlassGameTests::openAirLocksInFullStress));
+        ALL.put("tunnel_conditions_add_no_stress", new Test(100, GlassGameTests::tunnelConditionsAddNoStress));
+        ALL.put("heat_survives_saving", new Test(100, GlassGameTests::heatSurvivesSaving));
+        ALL.put("everything_can_be_crafted_and_picked_up_again", new Test(100, GlassGameTests::everythingCanBeCraftedAndPickedUpAgain));
+        ALL.put("full_line_makes_bottles", new Test(1500, GlassGameTests::fullLineMakesBottles));
+        ALL.put("compact_line_on_slow_belt", new Test(1800, GlassGameTests::compactLineOnSlowBelt));
+        ALL.put("blows_on_depots", new Test(200, GlassGameTests::blowsOnDepots));
+        ALL.put("thin_walls_give_three_per_gather", new Test(900, GlassGameTests::thinWallsGiveThreePerGather));
+        ALL.put("blowing_too_soon_slumps", new Test(300, GlassGameTests::blowingTooSoonSlumps));
+        ALL.put("blowing_too_late_cracks", new Test(600, GlassGameTests::blowingTooLateCracks));
+        ALL.put("skipping_the_tunnel_shatters", new Test(3000, GlassGameTests::skippingTheTunnelShatters));
+        ALL.put("machine_without_mold_lets_gathers_pass", new Test(300, GlassGameTests::machineWithoutMoldLetsGathersPass));
+        ALL.put("water_quenches_gathers", new Test(100, GlassGameTests::waterQuenchesGathers));
+        ALL.put("crucible_recycles_without_loss", new Test(800, GlassGameTests::crucibleRecyclesWithoutLoss));
+        ALL.put("hopper_interface_hands_out_gathers", new Test(400, GlassGameTests::hopperInterfaceHandsOutGathers));
+        ALL.put("funnel_works_while_sand_is_waiting", new Test(600, GlassGameTests::funnelWorksWhileSandIsWaiting));
+        ALL.put("cold_crucible_gives_nothing", new Test(400, GlassGameTests::coldCrucibleGivesNothing));
+    }
+
+    // --- the heat model ---------------------------------------------------------------------
+
+    static void coolingDoesNotDependOnHowOftenItIsRead(GameTestHelper helper) {
+        GlassHeat start = GlassHeat.fresh(1100, WallThickness.NORMAL, 0);
+        GlassHeat once = start.at(400);
+        GlassHeat often = start;
+        for (int t = 1; t <= 400; t++)
+            often = often.at(t);
+        near(helper, once.temperature(), often.temperature(), 0.5f, "temperature");
+        near(helper, once.stress(), often.stress(), 0.01f, "stress");
+        check(helper, start.at(-5) == start, "A clock that is slightly behind must not heat glass up");
+        helper.succeed();
+    }
+
+    static void openAirLocksInFullStress(GameTestHelper helper) {
+        GlassHeat hot = GlassHeat.fresh(1100, WallThickness.NORMAL, 0);
+        near(helper, 0, hot.at(100).stress(), 0, "stress while soft");
+        GlassHeat cold = hot.at(4000);
+        near(helper, 1, cold.stress(), 0.001f, "stress once cold");
+        check(helper, cold.isCold() && !cold.isSound(), "Should be cold and flawed");
+        near(helper, 1, hot.quenched(20).stress(), 0.001f, "stress after quenching");
+        helper.succeed();
+    }
+
+    static void tunnelConditionsAddNoStress(GameTestHelper helper) {
+        for (WallThickness wall : WallThickness.values()) {
+            GlassHeat heat = GlassHeat.fresh(600, wall, 0);
+            long t = 0;
+            while (!heat.isSet() && t < 2000)
+                heat = heat.shielded(t += 4, 5);
+            check(helper, heat.isSet(), wall + " glass never set");
+            near(helper, 0, heat.stress(), 0.001f, wall + " stress");
+        }
+        // Leaving halfway through the strain range has to cost about half the stress.
+        float middle = (GlassTuning.strainTop + GlassTuning.strainBottom) / 2;
+        GlassHeat early = new GlassHeat(middle, 0, WallThickness.NORMAL, 0, 0).at(4000);
+        near(helper, 0.5f, early.stress(), 0.01f, "stress after leaving halfway");
+        helper.succeed();
+    }
+
+    static void heatSurvivesSaving(GameTestHelper helper) {
+        ItemStack stack = HotGlassItem.create(ModItems.BLOWN_BOTTLE.get(), new GlassHeat(612.5f, 0.25f, WallThickness.THIN, 1234, 1240));
+        ItemStack loaded = TestSupport.saveAndLoad(helper.getLevel(), stack);
+        check(helper, ItemStack.matches(stack, loaded), "Heat changed while saving: " + HeatData.get(loaded));
+        equal(helper, HeatData.get(loaded), HeatData.get(stack), "saved heat");
+        helper.succeed();
+    }
+
+    static void everythingCanBeCraftedAndPickedUpAgain(GameTestHelper helper) {
+        var level = helper.getLevel();
+        for (var item : List.of(ModItems.CRUCIBLE, ModItems.BLOWING_MACHINE, ModItems.ANNEALING_TUNNEL,
+                ModItems.GLOBE_LANTERN, ModItems.BOTTLE_MOLD, ModItems.GLOBE_MOLD))
+            check(helper, TestSupport.isCraftable(level, item.id(), item.get()), "Cannot craft " + item.id());
+        for (var block : List.of(ModBlocks.CRUCIBLE, ModBlocks.BLOWING_MACHINE, ModBlocks.ANNEALING_TUNNEL, ModBlocks.GLOBE_LANTERN)) {
+            var drops = Block.getDrops(block.get().defaultBlockState(), level, helper.absolutePos(BlockPos.ZERO), null);
+            check(helper, drops.size() == 1 && drops.get(0).is(block.get().asItem()), block.id() + " drops " + drops);
+        }
+        helper.succeed();
+    }
+
+    // --- the machines -----------------------------------------------------------------------
+
+    /** Sand in at one end, finished vanilla bottles out at the other. Several in a row, so the line may not fall behind. */
+    static void fullLineMakesBottles(GameTestHelper helper) {
+        crucible(helper);
+        belt(helper, 1, 32, 32);
+        funnel(helper);
+        blower(helper, 7, 32, ModItems.BOTTLE_MOLD.get());
+        tunnel(helper, 15, 31);
+        feedCrucible(helper, new ItemStack(Items.SAND, 5));
+        helper.succeedWhen(() -> assertDropped(helper, Items.GLASS_BOTTLE, 10));
+    }
+
+    /** The smallest comfortable layout: half the belt speed, half the length. */
+    static void compactLineOnSlowBelt(GameTestHelper helper) {
+        crucible(helper);
+        belt(helper, 1, 17, 16);
+        funnel(helper);
+        blower(helper, 4, 32, ModItems.BOTTLE_MOLD.get());
+        tunnel(helper, 8, 16);
+        feedCrucible(helper, new ItemStack(Items.SAND, 5));
+        helper.succeedWhen(() -> assertDropped(helper, Items.GLASS_BOTTLE, 10));
+    }
+
+    static void blowsOnDepots(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(3, 1, Z);
+        helper.setBlock(pos, AllBlocks.DEPOT/*? if !fly {*/.get()/*?}*/.defaultBlockState());
+        blower(helper, 3, 64, ModItems.BOTTLE_MOLD.get());
+        helper.runAfterDelay(6, () -> BlockEntityBehaviour
+                .get(helper.getLevel(), helper.absolutePos(pos), DirectBeltInputBehaviour.TYPE)
+                .handleInsertion(HotGlassItem.create(ModItems.GLASS_GATHER.get(),
+                        GlassHeat.fresh(900, WallThickness.SOLID, helper.getLevel().getGameTime())), Direction.UP, false));
+        helper.succeedWhen(() -> {
+            assertOutcome(helper, 3, BlowOutcome.BLOWN);
+            ItemStack held = at(helper, pos, DepotBlockEntity.class).getHeldItem()/*? if fly {*//*.stack*//*?}*/;
+            check(helper, held.is(ModItems.BLOWN_BOTTLE.get()) && held.getCount() == 2, "The depot holds " + held);
+        });
+    }
+
+    static void thinWallsGiveThreePerGather(GameTestHelper helper) {
+        belt(helper, 1, 30, 32);
+        blower(helper, 7, 128, ModItems.GLOBE_MOLD.get());
+        tunnel(helper, 10, 29);
+        send(helper);
+        helper.succeedWhen(() -> assertDropped(helper, ModItems.GLASS_GLOBE.get(), 3));
+    }
+
+    static void blowingTooSoonSlumps(GameTestHelper helper) {
+        belt(helper, 1, 8, 32);
+        blower(helper, 3, 32, ModItems.BOTTLE_MOLD.get());
+        send(helper);
+        helper.succeedWhen(() -> {
+            assertDropped(helper, ModItems.SLUMPED_GLASS.get(), 1);
+            assertOutcome(helper, 3, BlowOutcome.TOO_HOT);
+        });
+    }
+
+    static void blowingTooLateCracks(GameTestHelper helper) {
+        belt(helper, 1, 20, 32);
+        blower(helper, 16, 32, ModItems.BOTTLE_MOLD.get());
+        send(helper);
+        helper.succeedWhen(() -> {
+            assertDropped(helper, ModItems.CULLET.get(), 3);
+            assertOutcome(helper, 16, BlowOutcome.TOO_COLD);
+        });
+    }
+
+    /** The same line as the working one, just without the tunnel. */
+    static void skippingTheTunnelShatters(GameTestHelper helper) {
+        belt(helper, 1, 12, 32);
+        blower(helper, 7, 32, ModItems.BOTTLE_MOLD.get());
+        send(helper);
+        helper.succeedWhen(() -> {
+            assertDropped(helper, Items.GLASS_BOTTLE, 0);
+            assertDropped(helper, ModItems.CULLET.get(), 2);
+        });
+    }
+
+    static void machineWithoutMoldLetsGathersPass(GameTestHelper helper) {
+        belt(helper, 1, 10, 32);
+        blower(helper, 6, 32, null);
+        send(helper);
+        helper.succeedWhen(() -> assertDropped(helper, ModItems.GLASS_GATHER.get(), 1));
+    }
+
+    static void waterQuenchesGathers(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(3, 1, Z), Blocks.STONE);
+        for (Direction d : Direction.Plane.HORIZONTAL)
+            helper.setBlock(new BlockPos(3, 2, Z).relative(d), Blocks.STONE);
+        helper.setBlock(new BlockPos(3, 2, Z), Blocks.WATER);
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, Z));
+        ItemStack gather = HotGlassItem.create(ModItems.GLASS_GATHER.get(),
+                GlassHeat.fresh(1100, WallThickness.SOLID, helper.getLevel().getGameTime()));
+        helper.getLevel().addFreshEntity(new ItemEntity(helper.getLevel(), pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, gather, 0, 0, 0));
+        helper.succeedWhen(() -> assertDropped(helper, ModItems.CULLET.get(), 3));
+    }
+
+    static void crucibleRecyclesWithoutLoss(GameTestHelper helper) {
+        crucible(helper);
+        feedCrucible(helper, new ItemStack(ModItems.CULLET.get(), 5));
+        CrucibleBlockEntity crucible = at(helper, new BlockPos(0, 2, Z), CrucibleBlockEntity.class);
+        helper.runAfterDelay(500, () -> {
+            check(helper, crucible.getItem(CrucibleBlockEntity.INPUT).isEmpty(), "Cullet left over");
+            equal(helper, crucible.gathers(), 1, "gathers from 5 cullet");
+            check(helper, !crucible.removeItem(CrucibleBlockEntity.OUTPUT, 1).isEmpty(), "No gather came out");
+        });
+        helper.runAfterDelay(502, () -> {
+            equal(helper, crucible.gathers(), 0, "gathers after taking one");
+            near(helper, 2 / 24f, crucible.fill(), 0.001f, "fill left from the other 2 cullet");
+            helper.succeed();
+        });
+    }
+
+    /** Taking gathers one by one has to respect the pause between them, and they have to be hot. */
+    static void hopperInterfaceHandsOutGathers(GameTestHelper helper) {
+        crucible(helper);
+        feedCrucible(helper, new ItemStack(Items.SAND, 3));
+        CrucibleBlockEntity crucible = at(helper, new BlockPos(0, 2, Z), CrucibleBlockEntity.class);
+        check(helper, !crucible.canTakeItemThroughFace(CrucibleBlockEntity.INPUT, new ItemStack(Items.SAND), Direction.DOWN),
+                "Sand can be pulled back out");
+        helper.runAfterDelay(350, () -> {
+            ItemStack gather = crucible.removeItem(CrucibleBlockEntity.OUTPUT, 1);
+            GlassHeat heat = HotGlassItem.heatOf(gather, helper.getLevel().getGameTime());
+            check(helper, heat != null, "No gather came out");
+            near(helper, crucible.temperature(), heat.temperature(), 5, "gather temperature");
+            check(helper, crucible.removeItem(CrucibleBlockEntity.OUTPUT, 1).isEmpty(), "Two gathers at once");
+        });
+        helper.runAfterDelay(370, () -> {
+            check(helper, crucible.getItem(CrucibleBlockEntity.OUTPUT).isEmpty(), "The next gather came too early");
+            helper.succeed();
+        });
+    }
+
+    /** Create's Fabric ports give up on an inventory when the first thing they see in it can't be taken out. */
+    static void funnelWorksWhileSandIsWaiting(GameTestHelper helper) {
+        crucible(helper);
+        feedCrucible(helper, new ItemStack(Items.SAND, 64));
+        funnel(helper);
+        belt(helper, 1, 3, 32);
+        CrucibleBlockEntity crucible = at(helper, new BlockPos(0, 2, Z), CrucibleBlockEntity.class);
+        helper.succeedWhen(() -> {
+            assertDropped(helper, ModItems.GLASS_GATHER.get(), 1);
+            check(helper, !crucible.getItem(CrucibleBlockEntity.INPUT).isEmpty(), "No sand left, so this proves nothing");
+        });
+    }
+
+    static void coldCrucibleGivesNothing(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(0, 2, Z), ModBlocks.CRUCIBLE.get());
+        feedCrucible(helper, new ItemStack(Items.SAND, 4));
+        helper.runAfterDelay(300, () -> {
+            CrucibleBlockEntity crucible = at(helper, new BlockPos(0, 2, Z), CrucibleBlockEntity.class);
+            equal(helper, crucible.gathers(), 0, "gathers without heat");
+            helper.succeed();
+        });
+    }
+
+    // --- building blocks ----------------------------------------------------------------------
+
+    private static void crucible(GameTestHelper helper) {
+        BlockPos burner = new BlockPos(0, 1, Z);
+        helper.setBlock(burner, AllBlocks.BLAZE_BURNER/*? if !fly {*/.get()/*?}*/.defaultBlockState()
+                .setValue(BlazeBurnerBlock.HEAT_LEVEL, BlazeBurnerBlock.HeatLevel.KINDLED));
+        // Fed with a creative blaze cake, so that it keeps this heat
+        at(helper, burner, BlazeBurnerBlockEntity.class).isCreative = true;
+        helper.setBlock(new BlockPos(0, 2, Z), ModBlocks.CRUCIBLE.get());
+    }
+
+    private static void feedCrucible(GameTestHelper helper, ItemStack stack) {
+        CrucibleBlockEntity crucible = at(helper, new BlockPos(0, 2, Z), CrucibleBlockEntity.class);
+        ItemStack left = crucible.addMaterial(stack);
+        check(helper, left.isEmpty(), "The crucible refused " + left);
+    }
+
+    /** A belt running east at y = 1. */
+    private static void belt(GameTestHelper helper, int from, int to, int rpm) {
+        BlockState shaft = AllBlocks.SHAFT/*? if !fly {*/.get()/*?}*/.defaultBlockState().setValue(ShaftBlock.AXIS, Axis.Z);
+        helper.setBlock(new BlockPos(from, 1, Z), shaft);
+        helper.setBlock(new BlockPos(to, 1, Z), shaft);
+        BeltConnectorItem.createBelts(helper.getLevel(), helper.absolutePos(new BlockPos(from, 1, Z)),
+                helper.absolutePos(new BlockPos(to, 1, Z)));
+        motor(helper, new BlockPos(from, 1, Z - 1), -rpm);
+        helper.runAfterDelay(4, () -> {
+            BeltBlockEntity belt = at(helper, new BlockPos(from, 1, Z), BeltBlockEntity.class);
+            equal(helper, belt.getMovementFacing(), Direction.EAST, "belt direction");
+        });
+    }
+
+    /** Pulls gathers out of the crucible onto the first belt segment. */
+    private static void funnel(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(1, 2, Z), AllBlocks.ANDESITE_BELT_FUNNEL/*? if !fly {*/.get()/*?}*/.defaultBlockState()
+                .setValue(BeltFunnelBlock.HORIZONTAL_FACING, Direction.EAST)
+                .setValue(BeltFunnelBlock.SHAPE, BeltFunnelBlock.Shape.PUSHING));
+    }
+
+    private static void blower(GameTestHelper helper, int x, int rpm, Item mold) {
+        BlockPos pos = new BlockPos(x, 3, Z);
+        helper.setBlock(pos, ModBlocks.BLOWING_MACHINE.get().defaultBlockState()
+                .setValue(BlowingMachineBlock.HORIZONTAL_FACING, Direction.NORTH));
+        if (mold != null)
+            at(helper, pos, BlowingMachineBlockEntity.class).swapMold(new ItemStack(mold));
+        motor(helper, pos.north(), rpm);
+    }
+
+    private static void motor(GameTestHelper helper, BlockPos pos, int rpm) {
+        helper.setBlock(pos, AllBlocks.CREATIVE_MOTOR/*? if !fly {*/.get()/*?}*/.defaultBlockState().setValue(CreativeMotorBlock.FACING, Direction.SOUTH));
+        CreativeMotorBlockEntity motor = at(helper, pos, CreativeMotorBlockEntity.class);
+        //? if fly {
+        /*motor.generatedSpeed.setValue(rpm);
+        *///?} else
+        motor.getBehaviour(com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour.TYPE).setValue(rpm);
+    }
+
+    private static void tunnel(GameTestHelper helper, int from, int to) {
+        for (int x = from; x <= to; x++)
+            helper.setBlock(new BlockPos(x, 2, Z), ModBlocks.ANNEALING_TUNNEL.get().defaultBlockState()
+                    .setValue(AnnealingTunnelBlock.AXIS, Axis.X));
+    }
+
+    /** Puts one fresh gather on the start of the belt. */
+    private static void send(GameTestHelper helper) {
+        helper.runAfterDelay(6, () -> {
+            DirectBeltInputBehaviour input = BlockEntityBehaviour.get(helper.getLevel(),
+                    helper.absolutePos(new BlockPos(1, 1, Z)), DirectBeltInputBehaviour.TYPE);
+            ItemStack gather = HotGlassItem.create(ModItems.GLASS_GATHER.get(),
+                    GlassHeat.fresh(GlassTuning.furnaceKindled, WallThickness.SOLID, helper.getLevel().getGameTime()));
+            check(helper, input.handleInsertion(gather, Direction.UP, false).isEmpty(), "The belt refused the gather");
+        });
+    }
+
+    private static void assertDropped(GameTestHelper helper, Item item, int count) {
+        int found = helper.getLevel().getEntitiesOfClass(ItemEntity.class, area(helper, 1), e -> e.getItem().is(item))
+                .stream().mapToInt(e -> e.getItem().getCount()).sum();
+        check(helper, found == count, "Expected " + count + " " + item + " but found " + found + ". " + describe(helper));
+    }
+
+    /** What the line is doing right now, for failure messages. */
+    private static String describe(GameTestHelper helper) {
+        StringBuilder text = new StringBuilder();
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(1, 1, Z))) instanceof BeltBlockEntity belt
+                && belt.getInventory() != null) {
+            text.append("Belt speed ").append(belt.getSpeed()).append(", on it: ");
+            for (TransportedItemStack on : belt.getInventory().getTransportedItems())
+                text.append(on.stack).append(" at ").append(on.beltPosition).append("; ");
+        }
+        text.append("Lying around: ");
+        helper.getLevel().getEntitiesOfClass(ItemEntity.class, area(helper, 3))
+                .forEach(e -> text.append(e.getItem()).append(" at ").append(helper.relativePos(e.blockPosition()).toShortString()).append("; "));
+        return text.toString();
+    }
+
+    private static void assertOutcome(GameTestHelper helper, int x, BlowOutcome outcome) {
+        BlowingMachineBlockEntity machine = at(helper, new BlockPos(x, 3, Z), BlowingMachineBlockEntity.class);
+        check(helper, machine.lastOutcome() == outcome,
+                "Expected " + outcome + " but was " + machine.lastOutcome() + " at " + machine.lastTemperature() + "°C");
+    }
+
+    /** The test structure, which is 36 x 5 x 5 blocks, and some space around it. */
+    private static AABB area(GameTestHelper helper, int margin) {
+        BlockPos from = helper.absolutePos(BlockPos.ZERO);
+        return new AABB(from.getX(), from.getY(), from.getZ(), from.getX() + 36, from.getY() + 5, from.getZ() + 5).inflate(margin);
+    }
+
+    private static <T> T at(GameTestHelper helper, BlockPos pos, Class<T> type) {
+        Object found = helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        check(helper, type.isInstance(found), "Expected " + type.getSimpleName() + " at " + pos + " but found " + found);
+        return type.cast(found);
+    }
+
+    private static void check(GameTestHelper helper, boolean condition, String message) {
+        TestSupport.check(helper, condition, message);
+    }
+
+    private static void equal(GameTestHelper helper, Object actual, Object expected, String what) {
+        check(helper, java.util.Objects.equals(actual, expected), what + " should be " + expected + " but was " + actual);
+    }
+
+    private static void near(GameTestHelper helper, float expected, float actual, float tolerance, String what) {
+        check(helper, Math.abs(expected - actual) <= tolerance, what + " should be " + expected + " but was " + actual);
+    }
+}

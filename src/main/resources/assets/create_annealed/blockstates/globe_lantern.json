@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "create_annealed:block/globe_lantern"
+    },
+    "hanging=true": {
+      "model": "create_annealed:block/globe_lantern_hanging"
+    }
+  }
+}

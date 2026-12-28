@@ -1,0 +1,8 @@
+{
+  "values": [
+    "create_annealed:crucible_furnace",
+    "create_annealed:blowing_machine",
+    "create_annealed:annealing_tunnel",
+    "create_annealed:globe_lantern"
+  ]
+}

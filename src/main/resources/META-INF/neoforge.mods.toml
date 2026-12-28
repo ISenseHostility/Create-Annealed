@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "${license}"
+issueTrackerURL = "${url}/issues"
+
+[[mods]]
+modId = "create_annealed"
+version = "${version}"
+displayName = "${name}"
+authors = "${author}"
+displayURL = "${url}"
+${logo} = "icon.png"
+description = '''${description}'''
+
+[[dependencies.create_annealed]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.create_annealed]]
+modId = "create"
+type = "required"
+versionRange = "${create}"
+ordering = "AFTER"
+side = "BOTH"
