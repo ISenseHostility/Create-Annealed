@@ -14,38 +14,38 @@ Hot glass cools down while it travels. Where you put a machine, how fast the bel
 
 </div>
 
-<h2><img src="branding/header-how-it-works.png" alt="How it works" height="66"></h2>
+<h2><img src="branding/header-how-it-works.gif" alt="How it works" height="66"></h2>
 
 1. **Melt** sand or broken glass in a Crucible Furnace. It hands out white-hot *gathers*, and from that moment they cool.
 2. **Blow** a gather into a mold while it is in the working range. Too hot and it slumps, too cold and it cracks.
 3. **Anneal** the result in a tunnel. Glass that cools through 540 to 440°C in open air picks up *hidden stress*. It looks perfect, and then shatters in your pocket.
 
-<img src="branding/heat-scale.png" alt="Heat scale: too runny above 950°, blow it between 950° and 700°, soft down to 540°, strain range from 540° to 440°, set below 440°" width="100%">
+<img src="branding/heat-scale.gif" alt="Heat scale: too runny above 950°, blow it between 950° and 700°, soft down to 540°, strain range from 540° to 440°, set below 440°" width="100%">
 
 Nothing is lost for good: slumped and shattered glass goes straight back into the crucible. Put on **Engineer's Goggles** to see temperatures, how the last gather arrived, and the stress that nobody else can see.
 
-<h2><img src="branding/header-machines.png" alt="The machines" height="66"></h2>
+<h2><img src="branding/header-machines.gif" alt="The machines" height="66"></h2>
 
 <table>
 <tr>
-<td width="160"><img src="branding/crucible-furnace.png" alt="Crucible Furnace" width="144"></td>
+<td width="160"><img src="branding/crucible-furnace.gif" alt="Crucible Furnace" width="144"></td>
 <td><b>Crucible Furnace</b><br>Sits on a Blaze Burner and melts sand, red sand and broken glass. Gives out a gather every 4 seconds at about 1100°C, or 1300°C when superheated. Funnels, chutes and bare hands can all take one.</td>
 </tr>
 <tr>
-<td><img src="branding/blowing-machine.png" alt="Blowing Machine" width="144"></td>
+<td><img src="branding/blowing-machine.gif" alt="Blowing Machine" width="144"></td>
 <td><b>Blowing Machine</b><br>Goes two blocks above a belt or depot, like a Mechanical Press. Right-click it with a Bottle Mold or a Globe Mold. Spin it faster for thinner walls: more items from each gather, but far less room for error.</td>
 </tr>
 <tr>
-<td><img src="branding/annealing-tunnel.png" alt="Annealing Tunnel" width="144"></td>
+<td><img src="branding/annealing-tunnel.gif" alt="Annealing Tunnel" width="144"></td>
 <td><b>Annealing Tunnel</b><br>Covers the belt and cools glass slowly enough that no stress builds up. Glass has to go in above 540°C and stay in until it is below 440°C, so make the tunnel long or the belt slow.</td>
 </tr>
 <tr>
-<td><img src="branding/globe-lantern.png" alt="Globe Lantern" width="144"></td>
+<td><img src="branding/globe-lantern.gif" alt="Globe Lantern" width="144"></td>
 <td><b>Globe Lantern</b><br>Your first product: a glass globe with a warm light inside. It can stand or hang.</td>
 </tr>
 </table>
 
-<h2><img src="branding/header-first-line.png" alt="Your first line" height="66"></h2>
+<h2><img src="branding/header-first-line.gif" alt="Your first line" height="66"></h2>
 
 One straight row with a belt that is 17 blocks long and runs at **16 RPM**:
 
@@ -85,9 +85,9 @@ Glass keeps cooling while its chunk is unloaded, but the belt stands still. A fe
 
 </details>
 
-<h2><img src="branding/header-versions.png" alt="Versions and LTS" height="66"></h2>
+<h2><img src="branding/header-versions.gif" alt="Versions and LTS" height="66"></h2>
 
-<div align="center"><img src="branding/lts-versions.png" alt="Long-term support: 1.20.1 on Forge, NeoForge and Fabric. 1.21.1 on NeoForge and Fabric. 26.x on NeoForge and Fabric" width="90%"></div>
+<div align="center"><img src="branding/lts-versions.gif" alt="Long-term support: 1.20.1 on Forge, NeoForge and Fabric. 1.21.1 on NeoForge and Fabric. 26.x on NeoForge and Fabric" width="90%"></div>
 
 **1.20.1, 1.21.1 and 26.x are all LTS (long-term support) versions.** They are built from the same source, get the same features and fixes at the same time, and none of them is dropped because a newer Minecraft came out.
 
@@ -106,13 +106,13 @@ Create: Adapted also needs the official Create 6.0.10 jar for 1.21.1 as a source
 
 **What does "unofficial" mean?** The Create team hasn't released Create for 26.x yet, nor for Fabric on 1.21.1. Those builds rely on community ports, which can have bugs of their own. Please don't report those to the Create team.
 
-<h2><img src="branding/header-install.png" alt="Installing" height="66"></h2>
+<h2><img src="branding/header-install.gif" alt="Installing" height="66"></h2>
 
 1. Install the loader and the version of Create from the table above. On Fabric you also need [Fabric API](https://modrinth.com/mod/fabric-api).
 2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.2.0+1.21.1-neoforge.jar`.
 3. In multiplayer, the server and every player need the mod.
 
-<h2><img src="branding/header-config.png" alt="Tuning" height="66"></h2>
+<h2><img src="branding/header-config.gif" alt="Tuning" height="66"></h2>
 
 Cooling speed, working range, furnace heat and stress tolerance can all be changed:
 
@@ -121,7 +121,7 @@ Cooling speed, working range, furnace heat and stress tolerance can all be chang
 - **NeoForge 26.3:** `config/create_annealed-synced.toml`.
 - **Fabric 26.x:** `config/create_annealed.properties`. Use the same file on the server and on clients, because it isn't synced.
 
-<h2><img src="branding/header-building.png" alt="Building" height="66"></h2>
+<h2><img src="branding/header-building.gif" alt="Building" height="66"></h2>
 
 One source tree for every version, with [Stonecutter](https://stonecutter.kikugie.dev/) for the parts that differ. You need JDK 25 to run Gradle, and JDK 17 and 21 for the older versions.
 
@@ -145,10 +145,10 @@ One source tree for every version, with [Stonecutter](https://stonecutter.kikugi
 
 **Publishing to CurseForge** happens on GitHub, under **Actions → Publish to CurseForge → Run workflow**. It builds the jars and uploads each one with its version, loaders and required mods filled in. Raise `mod.version` and add that version to [`CHANGELOG.md`](CHANGELOG.md) first. The repository needs a secret `CURSEFORGE_TOKEN` and a variable `CURSEFORGE_PROJECT_ID`.
 
-<h2><img src="branding/header-license.png" alt="License" height="66"></h2>
+<h2><img src="branding/header-license.gif" alt="License" height="66"></h2>
 
 [MIT](LICENSE), code and artwork alike. Use it, change it, put it in your modpack. No need to ask.
 
 <sub>Create: Annealed is a fan-made addon. It isn't made or endorsed by the Create team or by Mojang.</sub>
 
-<img src="branding/footer.png" alt="" width="100%">
+<img src="branding/footer.gif" alt="" width="100%">
