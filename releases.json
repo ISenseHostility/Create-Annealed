@@ -1,4 +1,9 @@
 {
+  "0.3.0": {
+    "status": "publishing",
+    "commit": "3a1dfcd",
+    "files": {}
+  },
   "0.2.0": {
     "status": "published",
     "commit": "be9daff",
