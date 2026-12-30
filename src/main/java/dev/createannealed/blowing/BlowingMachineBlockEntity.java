@@ -81,6 +81,11 @@ public class BlowingMachineBlockEntity extends KineticBlockEntity {
         return lastOutcome;
     }
 
+    /** How the last gather arrived, or 0 before the first one. */
+    public int comparatorSignal() {
+        return lastOutcome == null ? 0 : lastOutcome.signal;
+    }
+
     public float lastTemperature() {
         return lastTemperature;
     }

@@ -97,6 +97,16 @@ public class BlowingMachineBlock extends HorizontalKineticBlock implements IBE<B
     }
 
     @Override
+    public boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos/*? if >=1.21.9 {*//*, Direction side*//*?}*/) {
+        return level.getBlockEntity(pos) instanceof BlowingMachineBlockEntity machine ? machine.comparatorSignal() : 0;
+    }
+
+    @Override
     public Class<BlowingMachineBlockEntity> getBlockEntityClass() {
         return BlowingMachineBlockEntity.class;
     }

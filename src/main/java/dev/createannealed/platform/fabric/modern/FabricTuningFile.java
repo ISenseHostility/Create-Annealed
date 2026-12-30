@@ -11,7 +11,9 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -21,7 +23,14 @@ import java.util.Properties;
 public final class FabricTuningFile {
     private static final Logger LOG = LoggerFactory.getLogger(CreateAnnealed.ID);
 
+    /** What our own file says. On somebody else's server the game uses other values. */
+    private static Map<String, Float> own = Map.of();
+
     private FabricTuningFile() {}
+
+    static Map<String, Float> own() {
+        return own;
+    }
 
     public static void load() {
         Path file = FabricLoader.getInstance().getConfigDir().resolve(CreateAnnealed.ID + ".properties");
@@ -32,11 +41,20 @@ public final class FabricTuningFile {
             try (Reader reader = Files.newBufferedReader(file)) {
                 values.load(reader);
             }
+            Map<String, Float> read = new LinkedHashMap<>();
             for (GlassTuning.Option option : GlassTuning.OPTIONS)
-                option.apply(parse(option, values.getProperty(option.path())));
+                read.put(option.path(), (float) parse(option, values.getProperty(option.path())));
+            own = read;
         } catch (IOException e) {
             LOG.warn("Cannot read {}, using the default values", file, e);
         }
+        apply(own);
+    }
+
+    /** Uses these values from now on, and the default for each one that is missing. */
+    static void apply(Map<String, Float> values) {
+        for (GlassTuning.Option option : GlassTuning.OPTIONS)
+            option.apply(values.getOrDefault(option.path(), (float) option.fallback()));
         GlassTuning.validate();
     }
 

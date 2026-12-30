@@ -80,10 +80,13 @@ class Screen:
         self._key(key, 0)
         time.sleep(0.3)
 
+    def button(self, button, down):
+        self.xtst.XTestFakeButtonEvent(self.display, button, int(down), ctypes.c_ulong(0))
+        self.x11.XFlush(self.display)
+
     def click(self, button=3):
-        for down in (1, 0):
-            self.xtst.XTestFakeButtonEvent(self.display, button, down, ctypes.c_ulong(0))
-            self.x11.XFlush(self.display)
+        for down in (True, False):
+            self.button(button, down)
             time.sleep(0.15)
         time.sleep(0.3)
 
@@ -227,7 +230,11 @@ class Game:
         time.sleep(15)
 
     def before_start(self, folder):
-        """For settings that the server should have and the client shouldn't."""
+        """Gives the server another setting than the client. Only Fabric 26.x has to be tested, the other loaders do this for us."""
+        if re.match(r"26.*-fabric", self.target):
+            (folder / "config").mkdir(exist_ok=True)
+            (folder / "config" / f"{ID}.properties").write_text("blowing.maxTemperature=960\n")
+            (self.run / "config" / f"{ID}.properties").unlink(missing_ok=True)
 
     def close(self):
         if self.client:
@@ -245,6 +252,11 @@ class Game:
                 for pid in game_processes(self.run / "server"):
                     os.kill(pid, 9)
                 self.server.kill()
+        for process in filter(None, (self.client, self.server)):
+            try:
+                process.process.stdin.close()
+            except OSError:
+                pass  # it still had something to say to a program that is gone
 
     # --- what a player does ---
 
@@ -478,6 +490,34 @@ class Game:
 
     def more(self):
         """Checks for things that came after 0.2.0."""
+        server, z = self.server, 20
+
+        def smash():
+            until(lambda: expect(server.block((0, Y + 1, z))["Molten"] == 21, "The crucible isn't full"), 120)
+            self.empty()
+            self.look((0.5, Y, z + 3), (0.5, Y + 1.5, z + 1))
+            self.command("gamemode survival @a")
+            self.give("weapon.mainhand", "minecraft:diamond_pickaxe")
+            time.sleep(1)
+            self.screen.button(1, True)
+            try:
+                until(lambda: expect(not server.is_block((0, Y + 1, z), f"{ID}:crucible_furnace"), "It doesn't break"), 30)
+            finally:
+                self.screen.button(1, False)
+
+            def everything():
+                found = server.dropped((-3, Y - 1, z - 3, 6, 6, 8))
+                for name, count in self.inventory().items():
+                    found[name] = found.get(name, 0) + count
+                glass = found.get(f"{ID}:cullet", 0) + 3 * found.get(f"{ID}:glass_gather", 0)
+                expect(glass == 24, f"24 cullet of glass were inside, and this came out: {found}")
+            until(everything, 20)
+            self.shoot("broken-crucible")
+        self.check("a player who breaks a crucible gets its glass", smash)
+        self.command("gamemode creative @a")
+
+        if re.match(r"26.*-fabric", self.target):
+            self.check("the game uses the settings of the server", self.client.wait, "Using the settings of this server", 0, 10)
 
     def no_complaints(self, process):
         found = process.complaints()
@@ -499,6 +539,9 @@ def test(target):
         if game.check("the game joins a server", game.start) is None and game.failed:
             return game
         game.play()
+        if re.match(r"26.*-fabric", target):
+            game.server.send("stop")
+            game.check("the game goes back to its own settings", game.client.wait, "Back to our own settings", 0, 60)
         game.check("the server's log is clean", game.no_complaints, game.server)
         game.check("the game's log is clean", game.no_complaints, game.client)
     except Exception:

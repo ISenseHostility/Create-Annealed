@@ -247,6 +247,10 @@ class Server:
 
     def ready(self):
         self.wait(r'Done \([\d.,]+s\)!', limit=900)
+        # No animals that walk onto a belt. The rule has another name on 26.x, and each version refuses one of the two
+        self.send("gamerule doMobSpawning false")
+        self.send("gamerule spawn_mobs false")
+        self.send("kill @e[type=!player,type=!item]")
 
     def send(self, command):
         start = len(self.lines)

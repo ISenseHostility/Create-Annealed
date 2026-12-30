@@ -33,6 +33,7 @@ public class FabricEntry implements ModInitializer {
 
         //? if fly {
         /*dev.createannealed.platform.fabric.modern.FabricTuningFile.load();
+        dev.createannealed.platform.fabric.modern.FabricTuningSync.init();
         *///?} elif >=1.21 {
         NeoForgeConfigRegistry.INSTANCE.register(CreateAnnealed.ID, ModConfig.Type.SERVER, TuningConfig.SPEC);
         NeoForgeModConfigEvents.loading(CreateAnnealed.ID).register(config -> TuningConfig.refresh(config.getSpec()));

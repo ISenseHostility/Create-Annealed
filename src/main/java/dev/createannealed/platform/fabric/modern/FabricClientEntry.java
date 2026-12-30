@@ -20,6 +20,7 @@ public class FabricClientEntry implements ClientModInitializer {
         BlockEntityRenderers.register(ModBlockEntities.BLOWING_MACHINE.get(), context -> new BlowingMachineRenderer(drawer));
         ItemTintSources.ID_MAPPER.put(CreateAnnealed.id("glass_heat"), HeatTint.CODEC);
 
+        FabricTuningReceiver.init();
         GoggleBehaviours.register();
         GlassClient.registerDescriptions();
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> GlassClient.addHeatTooltip(stack, lines));

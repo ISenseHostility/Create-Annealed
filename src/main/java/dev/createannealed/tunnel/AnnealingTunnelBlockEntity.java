@@ -102,7 +102,8 @@ public class AnnealingTunnelBlockEntity extends SmartBlockEntity
         }
         boolean[] found = {false};
         carrier.handleCenteredProcessingOnAllItems(REACH, transported -> {
-            GlassHeat heat = HotGlassItem.heatOf(transported.stack, level.getGameTime());
+            GlassHeat saved = HeatData.get(transported.stack);
+            GlassHeat heat = saved != null ? saved.inTunnel(level.getGameTime()) : HotGlassItem.heatOf(transported.stack, level.getGameTime());
             if (heat != null) {
                 AnnealedLang.line(tooltip, "goggles.temperature", AnnealedLang.temperature(heat.temperature()));
                 AnnealedLang.line(tooltip, "goggles.stress", AnnealedLang.stress(heat));

@@ -25,23 +25,29 @@ import dev.createannealed.item.HotGlassItem;
 import dev.createannealed.registry.ModBlocks;
 import dev.createannealed.registry.ModItems;
 import dev.createannealed.tunnel.AnnealingTunnelBlock;
+import dev.createannealed.tunnel.AnnealingTunnelBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Builds small glass lines out of real Create parts and checks what falls off the end.
@@ -52,6 +58,7 @@ public final class GlassGameTests {
     private GlassGameTests() {}
 
     private static final int Z = 2;
+    private static final BlockPos CRUCIBLE = new BlockPos(0, 2, Z);
 
     /** Name and time limit in ticks of every test. */
     public static final Map<String, Test> ALL = new LinkedHashMap<>();
@@ -77,6 +84,11 @@ public final class GlassGameTests {
         ALL.put("hopper_interface_hands_out_gathers", new Test(400, GlassGameTests::hopperInterfaceHandsOutGathers));
         ALL.put("funnel_works_while_sand_is_waiting", new Test(600, GlassGameTests::funnelWorksWhileSandIsWaiting));
         ALL.put("cold_crucible_gives_nothing", new Test(400, GlassGameTests::coldCrucibleGivesNothing));
+        ALL.put("breaking_a_crucible_gives_its_glass_back", new Test(900, GlassGameTests::breakingACrucibleGivesItsGlassBack));
+        ALL.put("breaking_a_crucible_just_after_taking_a_gather", new Test(600, GlassGameTests::breakingACrucibleJustAfterTakingAGather));
+        ALL.put("goggles_show_no_stress_inside_a_tunnel", new Test(100, GlassGameTests::gogglesShowNoStressInsideATunnel));
+        ALL.put("comparator_reads_how_full_a_crucible_is", new Test(1500, GlassGameTests::comparatorReadsHowFullACrucibleIs));
+        ALL.put("comparator_reads_how_a_gather_arrived", new Test(400, GlassGameTests::comparatorReadsHowAGatherArrived));
     }
 
     // --- the heat model ---------------------------------------------------------------------
@@ -165,12 +177,9 @@ public final class GlassGameTests {
 
     static void blowsOnDepots(GameTestHelper helper) {
         BlockPos pos = new BlockPos(3, 1, Z);
-        helper.setBlock(pos, AllBlocks.DEPOT/*? if !fly {*/.get()/*?}*/.defaultBlockState());
+        depot(helper, 3);
         blower(helper, 3, 64, ModItems.BOTTLE_MOLD.get());
-        helper.runAfterDelay(6, () -> BlockEntityBehaviour
-                .get(helper.getLevel(), helper.absolutePos(pos), DirectBeltInputBehaviour.TYPE)
-                .handleInsertion(HotGlassItem.create(ModItems.GLASS_GATHER.get(),
-                        GlassHeat.fresh(900, WallThickness.SOLID, helper.getLevel().getGameTime())), Direction.UP, false));
+        helper.runAfterDelay(6, () -> gatherOnDepot(helper, 3, 900));
         helper.succeedWhen(() -> {
             assertOutcome(helper, 3, BlowOutcome.BLOWN);
             ItemStack held = at(helper, pos, DepotBlockEntity.class).getHeldItem()/*? if fly {*//*.stack*//*?}*/;
@@ -295,6 +304,98 @@ public final class GlassGameTests {
         });
     }
 
+    /** One of 4 sand hasn't melted yet, one is a gather that is ready to be taken, and the other two are 6 cullet. */
+    static void breakingACrucibleGivesItsGlassBack(GameTestHelper helper) {
+        crucible(helper);
+        feedCrucible(helper, new ItemStack(Items.SAND, 4));
+        CrucibleBlockEntity crucible = at(helper, CRUCIBLE, CrucibleBlockEntity.class);
+        boolean[] broken = {false};
+        helper.succeedWhen(() -> {
+            if (!broken[0]) {
+                check(helper, crucible.gathers() == 3 && !crucible.getItem(CrucibleBlockEntity.OUTPUT).isEmpty(), "Still melting");
+                helper.getLevel().destroyBlock(helper.absolutePos(CRUCIBLE), false);
+                broken[0] = true;
+            }
+            assertDropped(helper, ModItems.CULLET.get(), 6);
+            assertDropped(helper, Items.SAND, 1);
+            assertDropped(helper, ModItems.GLASS_GATHER.get(), 1);
+        });
+    }
+
+    /** The gather in somebody's hand may not come out a second time. */
+    static void breakingACrucibleJustAfterTakingAGather(GameTestHelper helper) {
+        crucible(helper);
+        feedCrucible(helper, new ItemStack(Items.SAND, 1));
+        CrucibleBlockEntity crucible = at(helper, CRUCIBLE, CrucibleBlockEntity.class);
+        boolean[] broken = {false};
+        helper.succeedWhen(() -> {
+            if (!broken[0]) {
+                check(helper, !crucible.getItem(CrucibleBlockEntity.OUTPUT).isEmpty(), "Still melting");
+                crucible.removeItem(CrucibleBlockEntity.OUTPUT, 1);
+                helper.getLevel().destroyBlock(helper.absolutePos(CRUCIBLE), false);
+                broken[0] = true;
+            }
+            assertDropped(helper, ModItems.CULLET.get(), 0);
+            assertDropped(helper, ModItems.GLASS_GATHER.get(), 0);
+        });
+    }
+
+    /** Clients hear about glass in a tunnel once a second. What they know may be 20 ticks old. */
+    static void gogglesShowNoStressInsideATunnel(GameTestHelper helper) {
+        depot(helper, 3);
+        tunnel(helper, 3, 3);
+        helper.runAfterDelay(6, () -> {
+            long now = helper.getLevel().getGameTime();
+            onDepot(helper, 3, HotGlassItem.create(ModItems.BLOWN_BOTTLE.get(),
+                    new GlassHeat(520, 0, WallThickness.NORMAL, now - 20, now - 15)));
+            List<Component> tooltip = new ArrayList<>();
+            at(helper, new BlockPos(3, 2, Z), AnnealingTunnelBlockEntity.class).addToGoggleTooltip(tooltip, false);
+            String text = tooltip.stream().map(Component::getString).collect(Collectors.joining("\n"));
+            // 12.5° per second inside, and 25° in open air
+            check(helper, text.contains(" 508°C") && text.contains(" 0%"), "The goggles show " + text);
+            helper.succeed();
+        });
+    }
+
+    static void comparatorReadsHowFullACrucibleIs(GameTestHelper helper) {
+        crucible(helper);
+        comparator(helper, CRUCIBLE);
+        CrucibleBlockEntity crucible = at(helper, CRUCIBLE, CrucibleBlockEntity.class);
+        int[] highest = {0};
+        helper.runAfterDelay(10, () -> {
+            equal(helper, comparatorSignal(helper, CRUCIBLE), 0, "signal of an empty crucible");
+            feedCrucible(helper, new ItemStack(Items.SAND, 8));
+        });
+        helper.succeedWhen(() -> {
+            int signal = comparatorSignal(helper, CRUCIBLE);
+            // First up to 15 while it fills, then down again as somebody takes a gather
+            if (highest[0] < 15) {
+                check(helper, signal >= highest[0], "The signal fell from " + highest[0] + " to " + signal);
+                highest[0] = signal;
+                check(helper, signal == 15, "The signal is " + signal + " with " + crucible.gathers() + " gathers");
+                crucible.removeItem(CrucibleBlockEntity.OUTPUT, 1);
+            }
+            equal(helper, signal, 13, "signal with 7 of 8 gathers");
+        });
+    }
+
+    static void comparatorReadsHowAGatherArrived(GameTestHelper helper) {
+        // Too cold, just right and too hot, each on its own machine
+        Map<Integer, Float> temperatures = Map.of(3, 600f, 6, 900f, 9, 1100f);
+        Map<Integer, Integer> signals = Map.of(3, 5, 6, 10, 9, 15);
+        temperatures.forEach((x, temperature) -> {
+            depot(helper, x);
+            blower(helper, x, 128, ModItems.BOTTLE_MOLD.get());
+            comparator(helper, new BlockPos(x, 3, Z));
+            helper.runAfterDelay(6, () -> {
+                equal(helper, comparatorSignal(helper, new BlockPos(x, 3, Z)), 0, "signal before the first gather");
+                gatherOnDepot(helper, x, temperature);
+            });
+        });
+        helper.succeedWhen(() -> signals.forEach((x, signal) -> equal(helper, comparatorSignal(helper, new BlockPos(x, 3, Z)), signal,
+                "signal for " + temperatures.get(x) + "°C")));
+    }
+
     // --- building blocks ----------------------------------------------------------------------
 
     private static void crucible(GameTestHelper helper) {
@@ -340,6 +441,30 @@ public final class GlassGameTests {
         if (mold != null)
             at(helper, pos, BlowingMachineBlockEntity.class).swapMold(new ItemStack(mold));
         motor(helper, pos.north(), rpm);
+    }
+
+    private static void depot(GameTestHelper helper, int x) {
+        helper.setBlock(new BlockPos(x, 1, Z), AllBlocks.DEPOT/*? if !fly {*/.get()/*?}*/.defaultBlockState());
+    }
+
+    private static void gatherOnDepot(GameTestHelper helper, int x, float temperature) {
+        onDepot(helper, x, HotGlassItem.create(ModItems.GLASS_GATHER.get(),
+                GlassHeat.fresh(temperature, WallThickness.SOLID, helper.getLevel().getGameTime())));
+    }
+
+    private static void onDepot(GameTestHelper helper, int x, ItemStack stack) {
+        BlockEntityBehaviour.get(helper.getLevel(), helper.absolutePos(new BlockPos(x, 1, Z)), DirectBeltInputBehaviour.TYPE)
+                .handleInsertion(stack, Direction.UP, false);
+    }
+
+    /** South of a machine. */
+    private static void comparator(GameTestHelper helper, BlockPos machine) {
+        helper.setBlock(machine.south().below(), Blocks.STONE);
+        helper.setBlock(machine.south(), Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.NORTH));
+    }
+
+    private static int comparatorSignal(GameTestHelper helper, BlockPos machine) {
+        return at(helper, machine.south(), ComparatorBlockEntity.class).getOutputSignal();
     }
 
     private static void motor(GameTestHelper helper, BlockPos pos, int rpm) {

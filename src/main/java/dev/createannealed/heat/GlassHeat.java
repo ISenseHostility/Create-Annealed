@@ -50,6 +50,15 @@ public record GlassHeat(float temperature, float stress, WallThickness wall, lon
         return result;
     }
 
+    /**
+     * The state of glass that is inside a tunnel right now, as a client sees it. Clients get a new snapshot only once
+     * in a while, and would take the time since the last one for time in open air.
+     */
+    public GlassHeat inTunnel(long now) {
+        boolean shielded = shieldedUntil > time;
+        return shielded ? new GlassHeat(temperature, stress, wall, time, Math.max(shieldedUntil, now)).at(now) : at(now);
+    }
+
     /** Moves the snapshot to {@code now} and keeps the glass under tunnel conditions for a few ticks. */
     public GlassHeat shielded(long now, int ticks) {
         GlassHeat current = at(now);

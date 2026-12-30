@@ -251,8 +251,32 @@ def lines_work(server, report):
         report.check(f"{name} gives {', '.join(f'{n} {i}' for i, n in wanted.items())}", until, arrived, 240)
 
 
+def break_crucible(server, pos, sand):
+    """A full crucible holds the glass of 8 sand, and all of it has to come out."""
+    x, y, z = pos
+    server.send(f"setblock {x} {y} {z} minecraft:air destroy")
+
+    def everything():
+        found = server.dropped((x - 2, y - 3, z - 2, 4, 5, 4))
+        glass = found.get(f"{ID}:cullet", 0) + 3 * found.get(f"{ID}:glass_gather", 0)
+        expect(glass == 24 and found.get("minecraft:sand", 0) == sand and found.get(f"{ID}:crucible_furnace") == 1, f"Found {found}")
+    until(everything, 20)
+
+
 def extras(server, report, modern):
     """Checks for things that came after 0.2.0."""
+    z = 40
+    for command in [*crucible(z), f"setblock 0 {Y} {z + 1} minecraft:stone", f"setblock 0 {Y + 1} {z + 1} minecraft:comparator[facing=north]"]:
+        server.send(command)
+
+    def signal(wanted):
+        found = server.block((0, Y + 1, z + 1)).get("OutputSignal", 0)
+        expect(found == wanted, f"The comparator gives {found} instead of {wanted}")
+    time.sleep(1)
+    report.check("a comparator gives 0 for an empty crucible", signal, 0)
+    server.send(f"item replace block 0 {Y + 1} {z} container.0 with minecraft:sand 11")
+    report.check("a comparator gives 15 for a full crucible", until, lambda: signal(15), 180)
+    report.check("a broken crucible gives its glass back", break_crucible, server, (0, Y + 1, z), 3)
 
 
 def first_world(combination, jar, report):
@@ -305,6 +329,7 @@ def updated_world(combination, old, jar, report):
         use_jar(folder, jar)
         server = start(combination, folder, "new")
         report.check("a world of the last release keeps everything", lambda: compare(before, keepsakes(server)))
+        report.check("a crucible of the last release gives its glass back", break_crucible, server, CRUCIBLE, 56)
         server.stop()
         now = settings(file)
         report.check("settings of the last release keep their values",

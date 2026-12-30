@@ -90,6 +90,11 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
         return units() / UNITS_PER_GATHER;
     }
 
+    /** Like a chest: 0 when empty, 15 when full, and at least 1 with any glass in it. */
+    public int comparatorSignal() {
+        return units() == 0 ? 0 : 1 + units() * 14 / CAPACITY;
+    }
+
     /** What a stack melts down to, per item, in thirds of a gather. 0 if it doesn't melt. */
     public static int unitsOf(ItemStack stack) {
         if (stack.is(ModTags.CRUCIBLE_FULL))
@@ -192,10 +197,17 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
         level.addParticle(ParticleTypes.SMOKE, x, worldPosition.getY() + 1, z, 0, 0.03, 0);
     }
 
+    /** Molten glass comes out as cullet, which is worth exactly as much. A gather that was ready comes out as it is. */
     @Override
     public void destroy() {
         super.destroy();
-        Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), items.get(INPUT));
+        // On Minecraft 26.x the game may have dropped both slots already, and then they are empty here
+        Containers.dropContents(level, worldPosition, this);
+        clearContent();
+        if (molten > 0)
+            Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                    new ItemStack(ModItems.CULLET.get(), molten));
+        molten = 0;
     }
 
     // --- saving -------------------------------------------------------------------------------

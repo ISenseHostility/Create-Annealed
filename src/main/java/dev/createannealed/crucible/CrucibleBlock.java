@@ -99,6 +99,16 @@ public class CrucibleBlock extends Block implements IBE<CrucibleBlockEntity> {
     }
 
     @Override
+    public boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos/*? if >=1.21.9 {*//*, net.minecraft.core.Direction side*//*?}*/) {
+        return level.getBlockEntity(pos) instanceof CrucibleBlockEntity crucible ? crucible.comparatorSignal() : 0;
+    }
+
+    @Override
     public Class<CrucibleBlockEntity> getBlockEntityClass() {
         return CrucibleBlockEntity.class;
     }
