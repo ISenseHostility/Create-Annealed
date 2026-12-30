@@ -29,7 +29,7 @@ Nothing is lost for good: slumped and shattered glass goes straight back into th
 <table>
 <tr>
 <td width="160"><img src="branding/crucible-furnace.gif" alt="Crucible Furnace" width="144"></td>
-<td><b>Crucible Furnace</b><br>Sits on a Blaze Burner and melts sand, red sand and broken glass. Gives out a gather every 4 seconds at about 1100°C, or 1300°C when superheated. Funnels, chutes and bare hands can all take one.</td>
+<td><b>Crucible Furnace</b><br>Sits on a Blaze Burner and melts sand, red sand and broken glass. Gives out a gather every 4 seconds at about 1100°C, or 1300°C when superheated. Funnels, chutes and bare hands can all take one. If you break it, the molten glass inside comes out as cullet, ready to be melted again.</td>
 </tr>
 <tr>
 <td><img src="branding/blowing-machine.gif" alt="Blowing Machine" width="144"></td>
@@ -81,6 +81,13 @@ Distances in blocks, for a belt at 16 RPM (32 RPM in brackets):
 
 The tunnel has to start before the glass is below 540°C, so begin it a few blocks early.
 
+A Redstone Comparator can keep an eye on the line for you:
+
+| Comparator next to | What the signal means |
+|---|---|
+| Crucible Furnace | How full it is, from 0 (empty) to 15 (8 gathers) |
+| Blowing Machine | How the last gather arrived: 5 too cold, 10 just right, 15 too hot. 0 before the first one |
+
 Glass keeps cooling while its chunk is unloaded, but the belt stands still. A few pieces can be cullet when you come back to a line that you left running.
 
 </details>
@@ -109,7 +116,7 @@ Create: Adapted also needs the official Create 6.0.10 jar for 1.21.1 as a source
 <h2><img src="branding/header-install.gif" alt="Installing" height="66"></h2>
 
 1. Install the loader and the version of Create from the table above. On Fabric you also need [Fabric API](https://modrinth.com/mod/fabric-api).
-2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.2.0+1.21.1-neoforge.jar`.
+2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.3.0+1.21.1-neoforge.jar`.
 3. In multiplayer, the server and every player need the mod.
 
 <h2><img src="branding/header-config.gif" alt="Tuning" height="66"></h2>
@@ -119,7 +126,7 @@ Cooling speed, working range, furnace heat and stress tolerance can all be chang
 - **Most versions:** `config/create_annealed-server.toml`. Clients get the values from the server.
 - **Forge and NeoForge 1.20.1:** the same file, but in the world folder under `serverconfig/`.
 - **NeoForge 26.3:** `config/create_annealed-synced.toml`.
-- **Fabric 26.x:** `config/create_annealed.properties`. Use the same file on the server and on clients, because it isn't synced.
+- **Fabric 26.x:** `config/create_annealed.properties`. Clients get the values from the server here too, if both have 0.3.0 or newer.
 
 <h2><img src="branding/header-building.gif" alt="Building" height="66"></h2>
 
@@ -134,6 +141,9 @@ One source tree for every version, with [Stonecutter](https://stonecutter.kikugi
 ./gradlew :1.21.1-neoforge:runClient
 # the tests, which build real lines in a headless server
 ./gradlew :1.21.1-neoforge:runGameTestServer
+# the finished jars on real servers, and the real game without a screen
+python3 tools/test_jars.py --accept-eula --only 1.21.1-neoforge
+python3 tools/client_test.py --accept-eula --only 1.21.1-neoforge
 ```
 
 | Folder | What is in it |
@@ -142,6 +152,7 @@ One source tree for every version, with [Stonecutter](https://stonecutter.kikugi
 | `src/main/java/…/heat` | How glass cools. Every balance number is in `GlassTuning` |
 | `src/main/java/…/platform` | The little that is different on each loader |
 | `src/main/resources` | Recipes, models and tags, written for 1.21.1. `AdaptResources` converts them for the rest |
+| `tools` | Tests that run the finished jars and the real game |
 
 **Publishing to CurseForge** happens on GitHub, under **Actions → Publish to CurseForge → Run workflow**. It builds the jars and uploads each one with its version, loaders and required mods filled in. Raise `mod.version` and add that version to [`CHANGELOG.md`](CHANGELOG.md) first. The repository needs a secret `CURSEFORGE_TOKEN` and a variable `CURSEFORGE_PROJECT_ID`.
 
