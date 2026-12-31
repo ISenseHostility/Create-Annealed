@@ -2,6 +2,13 @@
 
 The publish workflow uses the part under the current `mod.version` as the changelog on CurseForge.
 
+## 0.4.0
+
+The server and the players have to update together, because there are new blocks and items.
+
+- **Glass Bricks, a clear block to build with.** Craft a Brick Mold from iron sheets and a brick, and put it in a Blowing Machine. The rest of the line stays as it is: one sand gives 1, 2 or 3 Glass Bricks, depending on the walls. You can mine them with anything, and they drop themselves.
+- **Create's Wrench picks up a Crucible Furnace and an Annealing Tunnel** when you sneak and right-click, as it already did with the Blowing Machine. Glass and sand that were in a crucible drop next to it.
+
 ## 0.3.0
 
 - **Breaking a Crucible Furnace no longer loses the molten glass inside.** It comes out as cullet, which melts into just as much glass again. A gather that was ready to be taken comes out too.

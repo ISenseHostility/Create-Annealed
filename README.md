@@ -33,7 +33,7 @@ Nothing is lost for good: slumped and shattered glass goes straight back into th
 </tr>
 <tr>
 <td><img src="branding/blowing-machine.gif" alt="Blowing Machine" width="144"></td>
-<td><b>Blowing Machine</b><br>Goes two blocks above a belt or depot, like a Mechanical Press. Right-click it with a Bottle Mold or a Globe Mold. Spin it faster for thinner walls: more items from each gather, but far less room for error.</td>
+<td><b>Blowing Machine</b><br>Goes two blocks above a belt or depot, like a Mechanical Press. Right-click it with a Bottle Mold, a Globe Mold or a Brick Mold. Spin it faster for thinner walls: more items from each gather, but far less room for error.</td>
 </tr>
 <tr>
 <td><img src="branding/annealing-tunnel.gif" alt="Annealing Tunnel" width="144"></td>
@@ -43,7 +43,13 @@ Nothing is lost for good: slumped and shattered glass goes straight back into th
 <td><img src="branding/globe-lantern.gif" alt="Globe Lantern" width="144"></td>
 <td><b>Globe Lantern</b><br>Your first product: a glass globe with a warm light inside. It can stand or hang.</td>
 </tr>
+<tr>
+<td><img src="branding/glass-bricks.png" alt="Glass Bricks" width="144"></td>
+<td><b>Glass Bricks</b><br>Blow a gather with a Brick Mold and anneal it, and you get clear building blocks: one to three from each sand, depending on the walls. You can mine them with anything, and they drop themselves.</td>
+</tr>
 </table>
+
+Made a mistake? Sneak and right-click a machine with Create's Wrench to pick it up.
 
 <h2><img src="branding/header-first-line.gif" alt="Your first line" height="66"></h2>
 
@@ -116,7 +122,7 @@ Create: Adapted also needs the official Create 6.0.10 jar for 1.21.1 as a source
 <h2><img src="branding/header-install.gif" alt="Installing" height="66"></h2>
 
 1. Install the loader and the version of Create from the table above. On Fabric you also need [Fabric API](https://modrinth.com/mod/fabric-api).
-2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.3.0+1.21.1-neoforge.jar`.
+2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.4.0+1.21.1-neoforge.jar`.
 3. In multiplayer, the server and every player need the mod.
 
 <h2><img src="branding/header-config.gif" alt="Tuning" height="66"></h2>
