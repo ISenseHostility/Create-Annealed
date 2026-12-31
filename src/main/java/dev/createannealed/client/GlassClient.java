@@ -34,7 +34,7 @@ public final class GlassClient {
     private GlassClient() {}
 
     public static Item[] hotItems() {
-        return new Item[]{ModItems.GLASS_GATHER.get(), ModItems.BLOWN_BOTTLE.get(), ModItems.BLOWN_GLOBE.get()};
+        return new Item[]{ModItems.GLASS_GATHER.get(), ModItems.BLOWN_BOTTLE.get(), ModItems.BLOWN_GLOBE.get(), ModItems.BLOWN_BRICK.get()};
     }
 
     @Nullable

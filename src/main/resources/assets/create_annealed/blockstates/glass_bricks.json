@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "create_annealed:block/glass_bricks"
+    }
+  }
+}

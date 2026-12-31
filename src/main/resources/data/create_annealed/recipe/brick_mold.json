@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "IGI",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "G": {
+      "item": "minecraft:brick"
+    }
+  },
+  "result": {
+    "id": "create_annealed:brick_mold",
+    "count": 1
+  }
+}

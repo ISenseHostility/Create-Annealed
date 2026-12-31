@@ -113,6 +113,7 @@ LINES = {  # name: (z, settings, what comes out)
     "globes with thick walls": (5, dict(length=27, blow_rpm=16, mold="globe_mold", tunnel=(8, 26), sand=2), {f"{ID}:glass_globe": 2}),
     "globes with normal walls": (10, dict(mold="globe_mold", sand=2), {f"{ID}:glass_globe": 4}),
     "globes with thin walls": (15, dict(blow_at=3, blow_rpm=128, mold="globe_mold", tunnel=(6, 16), sand=2), {f"{ID}:glass_globe": 6}),
+    "glass bricks": (20, dict(mold="brick_mold", sand=2), {f"{ID}:glass_bricks": 4}),
 }
 KEEP_Z = 25
 CRUCIBLE, MACHINE, BELT = (0, Y + 1, KEEP_Z), (6, Y + 1, KEEP_Z), (1, Y, KEEP_Z + 4)

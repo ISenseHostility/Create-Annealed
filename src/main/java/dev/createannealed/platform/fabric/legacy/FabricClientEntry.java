@@ -24,6 +24,7 @@ public class FabricClientEntry implements ClientModInitializer {
         BlockEntityRenderers.register(ModBlockEntities.CRUCIBLE.get(), CrucibleRenderer::new);
         BlockEntityRenderers.register(ModBlockEntities.BLOWING_MACHINE.get(), BlowingMachineRenderer::new);
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.GLOBE_LANTERN.get(), RenderType.translucent());
+        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.GLASS_BRICKS.get(), RenderType.translucent());
 
         ColorProviderRegistry.ITEM.register((stack, layer) -> layer == 0 ? GlassClient.tint(stack) : -1, GlassClient.hotItems());
         for (Item item : GlassClient.hotItems())

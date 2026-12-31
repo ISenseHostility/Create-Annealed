@@ -38,6 +38,12 @@ public final class ModItems {
     public static final Entry<BlockItem> ANNEALING_TUNNEL = blockItem("annealing_tunnel", ModBlocks.ANNEALING_TUNNEL);
     public static final Entry<BlockItem> GLOBE_LANTERN = blockItem("globe_lantern", ModBlocks.GLOBE_LANTERN);
 
+    // Newer items go at the end. Forge numbers them in this order, and worlds remember the numbers.
+    public static final Entry<BlockItem> GLASS_BRICKS = blockItem("glass_bricks", ModBlocks.GLASS_BRICKS);
+    public static final Entry<BlownGlassItem> BLOWN_BRICK =
+            item("blown_brick", 16, p -> new BlownGlassItem(p, GLASS_BRICKS));
+    public static final Entry<MoldItem> BRICK_MOLD = item("brick_mold", 16, p -> new MoldItem(p, BLOWN_BRICK));
+
     private static <T extends Item> Entry<T> item(String name, int stackSize, Function<Item.Properties, T> factory) {
         return Registrar.add(Registries.ITEM, name, () -> factory.apply(properties(name).stacksTo(stackSize)));
     }

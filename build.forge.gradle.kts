@@ -42,4 +42,13 @@ dependencies {
     implementation("io.github.llamalad7:mixinextras-forge:${property("deps.mixinextras")}")
 }
 
+// Forge runs the tests in a normal world with a random seed, where gravel and water can fall into them
+tasks.matching { it.name == "runGameTestServer" }.configureEach {
+    val settings = file("run/gametest/server.properties")
+    doFirst {
+        settings.parentFile.mkdirs()
+        settings.writeText("level-type=minecraft\\:flat\ngenerate-structures=false\n")
+    }
+}
+
 tasks.named("createMinecraftArtifacts") { dependsOn("stonecutterGenerate") }

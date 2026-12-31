@@ -23,6 +23,14 @@ final class TestSupport {
             throw new GameTestAssertException(message);
     }
 
+    static ResourceLocation id(String namespace, String path) {
+        //? if >=1.21 {
+        return ResourceLocation.fromNamespaceAndPath(namespace, path);
+        //?} else {
+        /*return new ResourceLocation(namespace, path);
+        *///?}
+    }
+
     /** Whether there is a recipe for the item that can really be made. */
     static boolean isCraftable(ServerLevel level, ResourceLocation id, Item item) {
         //? if >=1.21.2 {

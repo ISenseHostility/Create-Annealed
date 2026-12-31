@@ -322,6 +322,9 @@ class Game:
             # a pool
             f"fill 18 {Y - 1} {z - 1} 20 {Y - 1} {z + 1} minecraft:stone", f"fill 18 {Y} {z - 1} 20 {Y} {z + 1} minecraft:stone",
             f"setblock 19 {Y} {z} minecraft:water",
+            # a wall of glass bricks, with something behind it
+            f"fill 24 {Y} {z} 27 {Y + 2} {z} {ID}:glass_bricks", f"fill 24 {Y} {z - 3} 25 {Y + 2} {z - 3} minecraft:bricks",
+            f"setblock 27 {Y} {z - 2} minecraft:lantern", f"setblock 30 {Y} {z} {ID}:annealing_tunnel[axis=x]",
         ]}
 
     def play(self):
@@ -417,6 +420,10 @@ class Game:
                 expect(found == {"minecraft:glass_bottle": 2, f"{ID}:cullet": 5}, f"The player has {found}")
             until(settled, 90)
         self.check("glass cools and shatters while walking", walk)
+        self.empty()
+        self.give("weapon.mainhand", f"{ID}:blown_brick", 2, 900)
+        time.sleep(1)
+        self.shoot("brick-in-hand")
         self.command("gamemode creative @a")
 
     def goggles(self):
@@ -461,6 +468,12 @@ class Game:
         self.shoot("goggles-tunnel")
         self.look((12.5, Y, z + 3.5), (12.5, Y + 1, z + 0.5))
         self.shoot("lanterns")
+        self.screen.press("f1")
+        self.look((26, Y, z + 4.5), (26, Y + 1.5, z + 0.5))
+        self.shoot("glass-bricks")
+        self.look((29, Y + 1, z + 3), (26.5, Y + 1.5, z + 0.5))
+        self.shoot("glass-bricks-close")
+        self.screen.press("f1")
 
     def items(self):
         """Tooltips and glass in the inventory."""
@@ -469,10 +482,11 @@ class Game:
         self.give("armor.head", "create:goggles")
         self.stand(-8.5, Y, 40.5, 0, 0)
         shown = [("crucible_furnace", {}), ("blowing_machine", {}), ("annealing_tunnel", {}),
-                 ("glass_gather", dict(temperature=1100)), ("blown_bottle", dict(temperature=700)), ("blown_globe", dict(temperature=480, stress=0.6))]
+                 ("glass_gather", dict(temperature=1100)), ("blown_bottle", dict(temperature=700)), ("blown_globe", dict(temperature=480, stress=0.6)),
+                 ("blown_brick", dict(temperature=700))]
         for slot, (name, heat) in enumerate(shown):
             self.give(f"hotbar.{slot}", f"{ID}:{name}", 1, **heat)
-        for slot, name in enumerate(["glass_globe", "globe_lantern", "cullet", "slumped_glass", "bottle_mold", "globe_mold"]):
+        for slot, name in enumerate(["glass_globe", "globe_lantern", "cullet", "slumped_glass", "bottle_mold", "globe_mold", "brick_mold", "glass_bricks"]):
             self.give(f"inventory.{slot}", f"{ID}:{name}", 1)
         time.sleep(0.5)
         self.screen.press("e")
@@ -491,6 +505,46 @@ class Game:
     def more(self):
         """Checks for things that came after 0.2.0."""
         server, z = self.server, 20
+
+        def hold(name, count=1, **heat):
+            self.command("gamemode survival @a")
+            self.empty()
+            self.give("weapon.mainhand", name, count, **heat)
+
+        def wrench():
+            hold("create:wrench")
+            # High up, because the eyes of a sneaking player are lower
+            self.look((30.5, Y, z + 3), (30.5, Y + 0.9, z + 1))
+            self.screen.hold("shift")
+            try:
+                self.screen.click()
+            finally:
+                self.screen.release("shift")
+
+            def picked_up():
+                expect(not server.is_block((30, Y, z), f"{ID}:annealing_tunnel"), "The tunnel is still there")
+                expect(self.inventory().get(f"{ID}:annealing_tunnel") == 1, f"The player has {self.inventory()}")
+            until(picked_up, 10)
+        self.check("a sneaking player picks up a tunnel with a wrench", wrench)
+
+        def place():
+            hold(f"{ID}:glass_bricks", 2)
+            self.look((26.5, Y, z + 3), (26.5, Y + 0.5, z + 1))
+            self.screen.click()
+            until(lambda: expect(server.is_block((26, Y, z + 1), f"{ID}:glass_bricks"), "Nothing was placed"), 10)
+            self.screen.button(1, True)
+            try:
+                until(lambda: expect(not server.is_block((26, Y, z + 1), f"{ID}:glass_bricks"), "It doesn't break"), 20, 0.05)
+            finally:
+                self.screen.button(1, False)
+
+            def everything():
+                lying = server.dropped((24, Y - 1, z - 1, 5, 4, 5)).get(f"{ID}:glass_bricks", 0)
+                wall = sum(server.is_block((x, y, z), f"{ID}:glass_bricks") for x in range(24, 28) for y in range(Y, Y + 3))
+                found = lying + self.inventory().get(f"{ID}:glass_bricks", 0) + wall
+                expect(found == 2 + 12, f"There were 2 and a wall of 12, and now {found}")
+            until(everything, 10)
+        self.check("glass bricks can be placed, and drop themselves", place)
 
         def smash():
             until(lambda: expect(server.block((0, Y + 1, z))["Molten"] == 21, "The crucible isn't full"), 120)

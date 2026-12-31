@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 public abstract class AdaptResources extends DefaultTask {
     private static final String ID = "create_annealed";
     /** Items whose model changes while the glass glows. */
-    private static final Set<String> HOT_ITEMS = Set.of("glass_gather", "blown_bottle", "blown_globe");
+    private static final Set<String> HOT_ITEMS = Set.of("glass_gather", "blown_bottle", "blown_globe", "blown_brick");
 
     @InputDirectory
     @PathSensitive(PathSensitivity.RELATIVE)

@@ -1,6 +1,7 @@
 package dev.createannealed.gametest;
 
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
 import com.simibubi.create.content.kinetics.belt.behaviour.DirectBeltInputBehaviour;
 import com.simibubi.create.content.kinetics.belt.item.BeltConnectorItem;
@@ -30,7 +31,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -89,6 +92,8 @@ public final class GlassGameTests {
         ALL.put("goggles_show_no_stress_inside_a_tunnel", new Test(100, GlassGameTests::gogglesShowNoStressInsideATunnel));
         ALL.put("comparator_reads_how_full_a_crucible_is", new Test(1500, GlassGameTests::comparatorReadsHowFullACrucibleIs));
         ALL.put("comparator_reads_how_a_gather_arrived", new Test(400, GlassGameTests::comparatorReadsHowAGatherArrived));
+        ALL.put("brick_mold_makes_glass_bricks", new Test(1200, GlassGameTests::brickMoldMakesGlassBricks));
+        ALL.put("a_wrench_can_pick_up_every_machine", new Test(100, GlassGameTests::aWrenchCanPickUpEveryMachine));
     }
 
     // --- the heat model ---------------------------------------------------------------------
@@ -142,9 +147,10 @@ public final class GlassGameTests {
     static void everythingCanBeCraftedAndPickedUpAgain(GameTestHelper helper) {
         var level = helper.getLevel();
         for (var item : List.of(ModItems.CRUCIBLE, ModItems.BLOWING_MACHINE, ModItems.ANNEALING_TUNNEL,
-                ModItems.GLOBE_LANTERN, ModItems.BOTTLE_MOLD, ModItems.GLOBE_MOLD))
+                ModItems.GLOBE_LANTERN, ModItems.BOTTLE_MOLD, ModItems.GLOBE_MOLD, ModItems.BRICK_MOLD))
             check(helper, TestSupport.isCraftable(level, item.id(), item.get()), "Cannot craft " + item.id());
-        for (var block : List.of(ModBlocks.CRUCIBLE, ModBlocks.BLOWING_MACHINE, ModBlocks.ANNEALING_TUNNEL, ModBlocks.GLOBE_LANTERN)) {
+        for (var block : List.of(ModBlocks.CRUCIBLE, ModBlocks.BLOWING_MACHINE, ModBlocks.ANNEALING_TUNNEL,
+                ModBlocks.GLOBE_LANTERN, ModBlocks.GLASS_BRICKS)) {
             var drops = Block.getDrops(block.get().defaultBlockState(), level, helper.absolutePos(BlockPos.ZERO), null);
             check(helper, drops.size() == 1 && drops.get(0).is(block.get().asItem()), block.id() + " drops " + drops);
         }
@@ -396,6 +402,25 @@ public final class GlassGameTests {
                 "signal for " + temperatures.get(x) + "°C")));
     }
 
+    static void brickMoldMakesGlassBricks(GameTestHelper helper) {
+        belt(helper, 1, 30, 32);
+        blower(helper, 7, 32, ModItems.BRICK_MOLD.get());
+        tunnel(helper, 15, 29);
+        send(helper);
+        helper.succeedWhen(() -> {
+            assertDropped(helper, ModItems.GLASS_BRICKS.get(), 2);
+            assertDropped(helper, ModItems.CULLET.get(), 0);
+        });
+    }
+
+    /** Create's own wrench code takes care of kinetic blocks, and of everything in this tag. */
+    static void aWrenchCanPickUpEveryMachine(GameTestHelper helper) {
+        TagKey<Block> tag = TagKey.create(Registries.BLOCK, TestSupport.id("create", "wrench_pickup"));
+        for (var block : List.of(ModBlocks.CRUCIBLE, ModBlocks.BLOWING_MACHINE, ModBlocks.ANNEALING_TUNNEL))
+            check(helper, block.get() instanceof IWrenchable || block.get().defaultBlockState().is(tag), "A wrench can't pick up " + block.id());
+        helper.succeed();
+    }
+
     // --- building blocks ----------------------------------------------------------------------
 
     private static void crucible(GameTestHelper helper) {
@@ -453,8 +478,9 @@ public final class GlassGameTests {
     }
 
     private static void onDepot(GameTestHelper helper, int x, ItemStack stack) {
-        BlockEntityBehaviour.get(helper.getLevel(), helper.absolutePos(new BlockPos(x, 1, Z)), DirectBeltInputBehaviour.TYPE)
+        ItemStack left = BlockEntityBehaviour.get(helper.getLevel(), helper.absolutePos(new BlockPos(x, 1, Z)), DirectBeltInputBehaviour.TYPE)
                 .handleInsertion(stack, Direction.UP, false);
+        check(helper, left.isEmpty(), "The depot refused " + left + ". " + describe(helper));
     }
 
     /** South of a machine. */

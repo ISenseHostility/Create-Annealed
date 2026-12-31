@@ -21,6 +21,7 @@ stonecutter parameters {
         }
         string(current.parsed < "1.21") {
             replace("ModConfigSpec", "ForgeConfigSpec")
+            replace("TransparentBlock", "GlassBlock")
         }
         string(current.parsed >= "26.3") {
             replace("ms.mulPose(", "ms.rotate(")

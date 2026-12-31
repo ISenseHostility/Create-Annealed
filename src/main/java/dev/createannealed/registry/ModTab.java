@@ -13,9 +13,9 @@ import java.util.List;
 public final class ModTab {
     private static final List<Entry<? extends Item>> CONTENTS = List.of(
             ModItems.CRUCIBLE, ModItems.BLOWING_MACHINE, ModItems.ANNEALING_TUNNEL,
-            ModItems.BOTTLE_MOLD, ModItems.GLOBE_MOLD,
-            ModItems.GLASS_GATHER, ModItems.BLOWN_BOTTLE, ModItems.BLOWN_GLOBE,
-            ModItems.GLASS_GLOBE, ModItems.GLOBE_LANTERN, ModItems.CULLET, ModItems.SLUMPED_GLASS);
+            ModItems.BOTTLE_MOLD, ModItems.GLOBE_MOLD, ModItems.BRICK_MOLD,
+            ModItems.GLASS_GATHER, ModItems.BLOWN_BOTTLE, ModItems.BLOWN_GLOBE, ModItems.BLOWN_BRICK,
+            ModItems.GLASS_GLOBE, ModItems.GLOBE_LANTERN, ModItems.GLASS_BRICKS, ModItems.CULLET, ModItems.SLUMPED_GLASS);
 
     public static final Entry<CreativeModeTab> MAIN = Registrar.add(Registries.CREATIVE_MODE_TAB, "main", () ->
             builder().title(Component.translatable("itemGroup." + CreateAnnealed.ID))
