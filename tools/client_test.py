@@ -84,10 +84,10 @@ class Screen:
         self.xtst.XTestFakeButtonEvent(self.display, button, int(down), ctypes.c_ulong(0))
         self.x11.XFlush(self.display)
 
-    def click(self, button=3):
+    def click(self, button=3, hold=0.15):
         for down in (True, False):
             self.button(button, down)
-            time.sleep(0.15)
+            time.sleep(hold)
         time.sleep(0.3)
 
     def move(self, x, y):
@@ -545,6 +545,68 @@ class Game:
                 expect(found == 2 + 12, f"There were 2 and a wall of 12, and now {found}")
             until(everything, 10)
         self.check("glass bricks can be placed, and drop themselves", place)
+
+        # An arm between a crucible and two depots. It gets its power from a cogwheel next to it
+        x = 36
+        arm_at, rim, source, target = (x + 2, Y, z + 3), (x + 0.5, Y + 1.5, z + 1), (x + 2.5, Y + 0.8, z + 0.5), (x + 4.5, Y + 0.8, z + 0.5)
+
+        def place_arm(picture, **points):
+            """Create picks what an arm works with by clicks with the arm in hand, before it is placed."""
+            wanted = sorted(mode for _, mode in points.values())
+            for attempt in range(6):
+                server.send("setblock %d %d %d minecraft:air" % arm_at)
+                hold("create:mechanical_arm")
+                time.sleep(0.5)
+                for at, mode in points.values():
+                    self.look((x + 2.5, Y + 1, z + 3.5), at)
+                    # The first click makes a block something to take from, and the second one something to put things into
+                    for _ in range(1 if mode == "take" else 2):
+                        self.screen.click(hold=0.05)
+                self.shoot(picture)
+                expect(f"{ID}:glass_gather" not in self.inventory(), "A click with the arm also took a gather")
+                self.look((x + 2.5, Y, z + 6), (x + 2.5, Y, z + 3.5))
+                self.screen.click()
+                until(lambda: expect(server.is_block(arm_at, "create:mechanical_arm"), "The arm wasn't placed"), 10)
+                time.sleep(1)
+                # A slow frame can make the game count a click twice, and a player would see that and try again
+                got = {str(p["Type"]): str(p["Mode"]).lower() for p in server.block(arm_at).get("InteractionPoints", [])}
+                if sorted(got.values()) == wanted and got.get(f"{ID}:crucible_furnace") == points["crucible"][1]:
+                    return
+            raise Failure(f"The arm has {got}")
+
+        def arm():
+            for command in [*crucible(z, x), f"setblock {x + 2} {Y} {z} create:depot", f"setblock {x + 4} {Y} {z} create:depot",
+                            f"setblock {x + 3} {Y} {z + 3} create:cogwheel[axis=y]", f"setblock {x + 3} {Y - 1} {z + 3} create:creative_motor[facing=up]{{ScrollValue:64}}",
+                            f"setblock {x + 2} {Y - 1} {z + 3} minecraft:stone"]:
+                server.send(command)
+            place_arm("arm-points", depot=(source, "take"), crucible=(rim, "deposit"))
+            server.send(f"summon item {x + 2.5} {Y + 1.2} {z + 0.5} {{Item:{stack('minecraft:sand', 8, self.modern)}}}")
+
+            def fed():
+                data = server.block((x, Y + 1, z))
+                expect(item(data["Input"]) or data["Molten"] > 0, f"The crucible has {data}")
+            until(fed, 60)
+            self.empty()
+            self.give("armor.head", "create:goggles")
+            self.look((x + 0.5, Y, z + 3.5), (x + 0.5, Y + 1.5, z + 1), 2)
+            self.shoot("goggles-crucible-waiting")
+        self.check("a player sets up an arm that fills a crucible", arm)
+
+        def arm_takes():
+            # The same place, but now from the crucible to the other depot
+            until(lambda: expect(item(server.block((x, Y + 1, z))["Output"]), "The crucible has no gather yet"), 60)
+            place_arm("arm-points-2", crucible=(rim, "take"), depot=(target, "deposit"))
+            self.look((x + 2.5, Y + 2, z + 8), (x + 2.5, Y + 1, z + 1), 0)
+
+            def carried():
+                held = server.block(arm_at).get("HeldItem")
+                there = str(server.block((x + 4, Y, z)))
+                expect(held and "glass_gather" in str(held) or "glass_gather" in there, f"The arm holds {held}")
+            until(carried, 90, 0.1)
+            for i in range(4):
+                self.shoot(f"arm-with-gather-{i}")
+            until(lambda: expect("glass_gather" in str(server.block((x + 4, Y, z))), "The depot has no gather"), 60)
+        self.check("an arm takes gathers out of a crucible", arm_takes)
 
         def smash():
             until(lambda: expect(server.block((0, Y + 1, z))["Molten"] == 21, "The crucible isn't full"), 120)

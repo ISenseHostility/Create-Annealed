@@ -48,6 +48,17 @@ final class TestSupport {
         //?}
     }
 
+    /** Sets a field of one of Create's classes, where the ports don't agree on a way to do it. */
+    static void set(Class<?> type, Object object, String name, Object value) {
+        try {
+            var field = type.getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(object, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot set " + name, e);
+        }
+    }
+
     /** Sends a stack through the same code that block entities use for saving. */
     static ItemStack saveAndLoad(ServerLevel level, ItemStack stack) {
         //? if fly {

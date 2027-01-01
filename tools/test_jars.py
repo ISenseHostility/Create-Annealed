@@ -280,17 +280,99 @@ def extras(server, report, modern):
     report.check("a broken crucible gives its glass back", break_crucible, server, (0, Y + 1, z), 3)
 
 
+PUSHED = {"crucible_furnace": 44, "blowing_machine": 48, "annealing_tunnel": 52}  # z of each row
+PUSH_FROM, PUSH_TO = 24, 27
+
+
+def pushed_rows(modern):
+    """A Mechanical Piston behind one of each machine, about to push it three blocks to the east."""
+    y = Y + 1
+    gather = stack(f"{ID}:glass_gather", 1, modern)
+    data = {
+        # As hot as if it was still on its burner, with a gather that is ready to be taken
+        "crucible_furnace": f'[lit=true]{{Input:{stack("minecraft:sand", 5, modern)},Output:{gather},Offering:1b,Molten:15,Temperature:1300f}}',
+        "blowing_machine": f'[facing=north]{{Mold:{stack(f"{ID}:globe_mold", 1, modern)},LastOutcome:1,LastTemperature:900f}}',
+        "annealing_tunnel": "[axis=x]",
+    }
+    lines = []
+    for name, z in PUSHED.items():
+        lines += [f"fill 20 {y} {z} 22 {y} {z} create:piston_extension_pole[facing=east]",
+                  f"setblock 23 {y} {z} create:sticky_mechanical_piston[facing=east,axis_along_first=false,state=retracted]",
+                  f"setblock {PUSH_FROM} {y} {z} {ID}:{name}{data[name]}", motor(23, y, z - 1, -32)]
+    return lines
+
+
+def contraptions(server, report):
+    """Machines that are moved by Create have to arrive with everything that is in them."""
+    server.send("function lines:pushed")
+    y = Y + 1
+
+    def arrived(name, state=""):
+        z = PUSHED[name]
+        expect(server.is_block((PUSH_TO, y, z), f"{ID}:{name}{state}"), f"It isn't at its new place: {server.block((23, y, z))}")
+        expect(not server.is_block((PUSH_FROM, y, z), f"{ID}:{name}"), "It is at its old place too")
+        found = server.dropped((19, y - 2, z - 2, 12, 5, 4))
+        expect(not found, f"It dropped {found}")
+        return server.block((PUSH_TO, y, z))
+
+    def crucible_arrived():
+        data = arrived("crucible_furnace")
+        # What is left of the 5 sand, the gather that was ready and the glass that melted on the way, once it is cold
+        sand = item(data["Input"])
+        expect(not item(data["Output"]) and data["Molten"] + 3 * (sand[1] if sand else 0) == 18 + 15, f"The crucible has {data}")
+
+    def machine_arrived():
+        data = arrived("blowing_machine", "[facing=north]")
+        mold = item(data["Mold"])
+        expect(mold and mold[0] == f"{ID}:globe_mold" and data["LastOutcome"] == 1, f"The machine has {data}")
+
+    report.check("a crucible that is moved keeps its glass", until, crucible_arrived, 90)
+    report.check("a Blowing Machine that is moved keeps its mold", until, machine_arrived, 60)
+    report.check("an Annealing Tunnel can be moved", until, lambda: arrived("annealing_tunnel", "[axis=x]"), 60)
+
+
+def arm(server, report, combination):
+    """A Mechanical Arm that fills a crucible from a depot, and one that carries its gathers to another depot."""
+    z, y = 56, Y
+    modern, ports = not combination.startswith("1.20.1"), combination.startswith("26")
+    # The ports save this in ways of their own
+    array = combination.startswith("1.21.1") or ports and combination.endswith("fabric")
+    lower = ports and combination.endswith("fabric")
+
+    def points(*targets):
+        offsets = ((f"[I;{dx},{dy},{dz}]" if array else f"{{X:{dx},Y:{dy},Z:{dz}}}", kind, mode.lower() if lower else mode)
+                   for dx, dy, dz, kind, mode in targets)
+        return "InteractionPoints:[" + ",".join(f'{{Type:"{kind}",Pos:{pos},Mode:"{mode}"}}' for pos, kind, mode in offsets) + "]"
+
+    rim = f"{ID}:crucible_furnace"
+    for command in [*crucible(z), f"setblock 2 {y} {z} create:depot", f"setblock -2 {y} {z} create:depot",
+                    f"setblock 2 {y} {z + 3} create:mechanical_arm{{{points((0, 0, -3, 'create:depot', 'TAKE'), (-2, 1, -3, rim, 'DEPOSIT'))}}}",
+                    f"setblock -2 {y} {z + 3} create:mechanical_arm{{{points((2, 1, -3, rim, 'TAKE'), (0, 0, -3, 'create:depot', 'DEPOSIT'))}}}",
+                    *(c for x in (3, -3) for c in (f"setblock {x} {y} {z + 3} create:cogwheel[axis=y]",
+                                                   f"setblock {x} {y - 1} {z + 3} create:creative_motor[facing=up]{{ScrollValue:64}}")),
+                    f"summon item 2.5 {y + 1.2} {z + 0.5} {{Item:{stack('minecraft:sand', 4, modern)}}}"]:
+        server.send(command)
+
+    def delivered():
+        expect("glass_gather" in str(server.block((-2, y, z))),
+               f"No gather on the depot. The crucible has {server.block((0, y + 1, z))} and the arm {server.block((2, y, z + 3))}")
+    report.check("arms fill a crucible and take its gathers", until, delivered, 120)
+
+
 def first_world(combination, jar, report):
     """A new world: do the lines work, does everything survive a restart, and does a changed setting work?"""
     modern = not combination.startswith("1.20.1")
     folder = prepare(combination, "new", jar)
-    write_datapack(folder / "world", {"build": [c for z, options, _ in LINES.values() for c in line(z, modern, **options)]})
+    write_datapack(folder / "world", {"build": [c for z, options, _ in LINES.values() for c in line(z, modern, **options)],
+                                      "pushed": pushed_rows(modern)})
     server = start(combination, folder, "1")
     try:
         server.send("function lines:build")
         build = report.check("things to keep are in place", build_keepsakes, server, modern) or True
         lines_work(server, report)
         extras(server, report, modern)
+        contraptions(server, report)
+        arm(server, report, combination)
         before = report.check("the state before a restart can be read", keepsakes, server)
         server.stop()
         report.check("the log is clean", no_complaints, server)

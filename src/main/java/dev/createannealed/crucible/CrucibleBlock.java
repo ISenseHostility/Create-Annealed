@@ -1,5 +1,6 @@
 package dev.createannealed.crucible;
 
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.foundation.block.IBE;
 import dev.createannealed.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -50,6 +51,9 @@ public class CrucibleBlock extends Block implements IBE<CrucibleBlockEntity> {
             }
             return true;
         }
+        // Clicks with an arm in hand pick what it works with. Only the client knows that, so the server has to stay out of it
+        if (held.is(AllBlocks.MECHANICAL_ARM.asItem()))
+            return false;
         if (hand != InteractionHand.MAIN_HAND || crucible.gathers() == 0)
             return false;
         if (level.isClientSide())

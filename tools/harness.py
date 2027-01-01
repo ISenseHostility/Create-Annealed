@@ -172,7 +172,8 @@ def snbt(text):
 
 def item(stack):
     """(id, count, heat) of a saved stack, in the form of any version."""
-    if not stack:
+    # Minecraft 1.20.1 saves an empty slot as air
+    if not stack or stack["id"] == "minecraft:air":
         return None
     heat = stack.get("components", {}).get(f"{ID}:glass_heat") or stack.get("tag", {}).get("GlassHeat")
     return stack["id"], int(stack.get("count", stack.get("Count", 1))), heat

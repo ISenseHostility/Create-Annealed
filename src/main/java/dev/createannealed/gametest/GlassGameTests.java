@@ -6,6 +6,8 @@ import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
 import com.simibubi.create.content.kinetics.belt.behaviour.DirectBeltInputBehaviour;
 import com.simibubi.create.content.kinetics.belt.item.BeltConnectorItem;
 import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
+import com.simibubi.create.content.kinetics.mechanicalArm.ArmBlockEntity;
+import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPoint;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
 import com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock;
@@ -49,6 +51,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -94,6 +97,8 @@ public final class GlassGameTests {
         ALL.put("comparator_reads_how_a_gather_arrived", new Test(400, GlassGameTests::comparatorReadsHowAGatherArrived));
         ALL.put("brick_mold_makes_glass_bricks", new Test(1200, GlassGameTests::brickMoldMakesGlassBricks));
         ALL.put("a_wrench_can_pick_up_every_machine", new Test(100, GlassGameTests::aWrenchCanPickUpEveryMachine));
+        ALL.put("an_arm_feeds_a_crucible_and_takes_gathers", new Test(1200, GlassGameTests::anArmFeedsACrucibleAndTakesGathers));
+        ALL.put("goggles_show_what_waits_in_a_crucible", new Test(100, GlassGameTests::gogglesShowWhatWaitsInACrucible));
     }
 
     // --- the heat model ---------------------------------------------------------------------
@@ -354,9 +359,7 @@ public final class GlassGameTests {
             long now = helper.getLevel().getGameTime();
             onDepot(helper, 3, HotGlassItem.create(ModItems.BLOWN_BOTTLE.get(),
                     new GlassHeat(520, 0, WallThickness.NORMAL, now - 20, now - 15)));
-            List<Component> tooltip = new ArrayList<>();
-            at(helper, new BlockPos(3, 2, Z), AnnealingTunnelBlockEntity.class).addToGoggleTooltip(tooltip, false);
-            String text = tooltip.stream().map(Component::getString).collect(Collectors.joining("\n"));
+            String text = goggles(at(helper, new BlockPos(3, 2, Z), AnnealingTunnelBlockEntity.class)::addToGoggleTooltip);
             // 12.5° per second inside, and 25° in open air
             check(helper, text.contains(" 508°C") && text.contains(" 0%"), "The goggles show " + text);
             helper.succeed();
@@ -419,6 +422,61 @@ public final class GlassGameTests {
         for (var block : List.of(ModBlocks.CRUCIBLE, ModBlocks.BLOWING_MACHINE, ModBlocks.ANNEALING_TUNNEL))
             check(helper, block.get() instanceof IWrenchable || block.get().defaultBlockState().is(tag), "A wrench can't pick up " + block.id());
         helper.succeed();
+    }
+
+    /** One arm does both: sand from a depot into the crucible, and the gather onto a belt with a Blowing Machine. */
+    static void anArmFeedsACrucibleAndTakesGathers(GameTestHelper helper) {
+        crucible(helper);
+        depot(helper, 2);
+        belt(helper, 4, 12, 32);
+        blower(helper, 9, 32, ModItems.BOTTLE_MOLD.get());
+        BlockPos pos = new BlockPos(2, 2, Z + 2);
+        helper.setBlock(pos.below(), Blocks.STONE);
+        helper.setBlock(pos, AllBlocks.MECHANICAL_ARM/*? if !fly {*/.get()/*?}*/.defaultBlockState());
+        helper.setBlock(pos.east(), AllBlocks.COGWHEEL/*? if !fly {*/.get()/*?}*/.defaultBlockState().setValue(ShaftBlock.AXIS, Axis.Y));
+        motor(helper, pos.east().below(), Direction.UP, 128);
+        helper.runAfterDelay(6, () -> {
+            ArmBlockEntity arm = at(helper, pos, ArmBlockEntity.class);
+            List<ArmInteractionPoint> from = new ArrayList<>(), to = new ArrayList<>();
+            to.add(armPoint(helper, CRUCIBLE, false));
+            to.add(armPoint(helper, new BlockPos(4, 1, Z), false));
+            from.add(armPoint(helper, new BlockPos(2, 1, Z), true));
+            from.add(armPoint(helper, CRUCIBLE, true));
+            TestSupport.set(ArmBlockEntity.class, arm, "inputs", from);
+            TestSupport.set(ArmBlockEntity.class, arm, "outputs", to);
+            TestSupport.set(ArmBlockEntity.class, arm, "updateInteractionPoints", false);
+            onDepot(helper, 2, new ItemStack(Items.SAND, 2));
+        });
+        helper.succeedWhen(() -> {
+            assertDropped(helper, ModItems.BLOWN_BOTTLE.get(), 4);
+            assertDropped(helper, Items.SAND, 0);
+        });
+    }
+
+    private static ArmInteractionPoint armPoint(GameTestHelper helper, BlockPos pos, boolean take) {
+        BlockPos at = helper.absolutePos(pos);
+        ArmInteractionPoint point = ArmInteractionPoint.create(helper.getLevel(), at, helper.getLevel().getBlockState(at));
+        check(helper, point != null, "An arm can't use the block at " + pos);
+        if (take)
+            point.cycleMode();
+        return point;
+    }
+
+    static void gogglesShowWhatWaitsInACrucible(GameTestHelper helper) {
+        helper.setBlock(CRUCIBLE, ModBlocks.CRUCIBLE.get());
+        CrucibleBlockEntity crucible = at(helper, CRUCIBLE, CrucibleBlockEntity.class);
+        check(helper, !goggles(crucible::addToGoggleTooltip).contains("x "), "Nothing is waiting yet");
+        feedCrucible(helper, new ItemStack(Items.SAND, 5));
+        String text = goggles(crucible::addToGoggleTooltip);
+        check(helper, text.contains("5x "), "The goggles show " + text);
+        helper.succeed();
+    }
+
+    /** What the goggles say. A server has no translations, so these are the keys. */
+    private static String goggles(BiConsumer<List<Component>, Boolean> block) {
+        List<Component> tooltip = new ArrayList<>();
+        block.accept(tooltip, false);
+        return tooltip.stream().map(Component::getString).collect(Collectors.joining("\n"));
     }
 
     // --- building blocks ----------------------------------------------------------------------
@@ -494,7 +552,11 @@ public final class GlassGameTests {
     }
 
     private static void motor(GameTestHelper helper, BlockPos pos, int rpm) {
-        helper.setBlock(pos, AllBlocks.CREATIVE_MOTOR/*? if !fly {*/.get()/*?}*/.defaultBlockState().setValue(CreativeMotorBlock.FACING, Direction.SOUTH));
+        motor(helper, pos, Direction.SOUTH, rpm);
+    }
+
+    private static void motor(GameTestHelper helper, BlockPos pos, Direction facing, int rpm) {
+        helper.setBlock(pos, AllBlocks.CREATIVE_MOTOR/*? if !fly {*/.get()/*?}*/.defaultBlockState().setValue(CreativeMotorBlock.FACING, facing));
         CreativeMotorBlockEntity motor = at(helper, pos, CreativeMotorBlockEntity.class);
         //? if fly {
         /*motor.generatedSpeed.setValue(rpm);

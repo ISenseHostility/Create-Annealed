@@ -33,6 +33,7 @@ public final class Registrar {
         ModItems.init();
         ModBlockEntities.init();
         ModTab.init();
+        ModArmPoints.init();
         return ENTRIES.keySet();
     }
 

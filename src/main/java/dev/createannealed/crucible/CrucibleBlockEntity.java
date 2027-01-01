@@ -53,6 +53,7 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
      * on the belt and go cold there.
      */
     private static final int DRAW_TICKS = 80;
+    private static final int INPUT_SYNC_INTERVAL = 10;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
     private float temperature = GlassHeat.AMBIENT;
@@ -60,6 +61,8 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
     private int molten;
     private int meltProgress;
     private int drawCooldown;
+    /** What clients think is waiting to melt. */
+    private ItemStack syncedInput = ItemStack.EMPTY;
     /** Whether a gather was waiting in the output slot when we last looked. */
     private boolean offering;
 
@@ -127,8 +130,11 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
         boolean lit = temperature > GlassHeat.GLOWING;
         if (getBlockState().getValue(CrucibleBlock.LIT) != lit)
             level.setBlockAndUpdate(worldPosition, getBlockState().setValue(CrucibleBlock.LIT, lit));
-        if (Math.abs(temperature - syncedTemperature) > 10) {
+        // Hoppers, funnels and arms only tell the server about new material
+        boolean inputChanged = level.getGameTime() % INPUT_SYNC_INTERVAL == 0 && !ItemStack.matches(items.get(INPUT), syncedInput);
+        if (Math.abs(temperature - syncedTemperature) > 10 || inputChanged) {
             syncedTemperature = temperature;
+            syncedInput = items.get(INPUT).copy();
             notifyUpdate();
         }
     }
@@ -155,6 +161,7 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
         meltProgress = 0;
         molten += units;
         stack.shrink(1);
+        syncedInput = stack.copy();
         level.playSound(null, worldPosition, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.5f, 0.8f);
         notifyUpdate();
     }
@@ -375,6 +382,10 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
         AnnealedLang.line(tooltip, "goggles.temperature", AnnealedLang.temperature(temperature));
         AnnealedLang.line(tooltip, "goggles.crucible.gathers",
                 Component.literal(gathers() + " / " + CAPACITY / UNITS_PER_GATHER).withStyle(ChatFormatting.AQUA));
+        ItemStack waiting = items.get(INPUT);
+        if (!waiting.isEmpty())
+            AnnealedLang.line(tooltip, "goggles.crucible.waiting", Component.literal(waiting.getCount() + "x ")
+                    .append(waiting.getHoverName()).withStyle(ChatFormatting.WHITE));
         if (!isHotEnough()) {
             boolean heating = targetTemperature() >= GlassTuning.furnaceMelting;
             AnnealedLang.goggles(tooltip, 1, AnnealedLang.translate(heating ? "goggles.crucible.heating" : "goggles.crucible.no_heat")
