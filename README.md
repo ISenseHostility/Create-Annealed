@@ -29,7 +29,7 @@ Nothing is lost for good: slumped and shattered glass goes straight back into th
 <table>
 <tr>
 <td width="160"><img src="branding/crucible-furnace.gif" alt="Crucible Furnace" width="144"></td>
-<td><b>Crucible Furnace</b><br>Sits on a Blaze Burner and melts sand, red sand and broken glass. Gives out a gather every 4 seconds at about 1100°C, or 1300°C when superheated. Funnels, chutes and bare hands can all take one. If you break it, the molten glass inside comes out as cullet, ready to be melted again.</td>
+<td><b>Crucible Furnace</b><br>Sits on a Blaze Burner and melts sand, red sand and broken glass. Gives out a gather every 4 seconds at about 1100°C, or 1300°C when superheated. Funnels, chutes, Mechanical Arms and bare hands can all take one. If you break it, the molten glass inside comes out as cullet, ready to be melted again.</td>
 </tr>
 <tr>
 <td><img src="branding/blowing-machine.gif" alt="Blowing Machine" width="144"></td>
@@ -87,6 +87,8 @@ Distances in blocks, for a belt at 16 RPM (32 RPM in brackets):
 
 The tunnel has to start before the glass is below 540°C, so begin it a few blocks early.
 
+A Mechanical Arm can fill the crucible and carry gathers away. Hold the arm and right-click the crucible: one click to take gathers from it, two clicks to put sand into it. Then pick the other end the same way and place the arm. Gathers cool down in its hand too, so spin the arm fast and put the Blowing Machine close to where it drops them.
+
 A Redstone Comparator can keep an eye on the line for you:
 
 | Comparator next to | What the signal means |
@@ -122,7 +124,7 @@ Create: Adapted also needs the official Create 6.0.10 jar for 1.21.1 as a source
 <h2><img src="branding/header-install.gif" alt="Installing" height="66"></h2>
 
 1. Install the loader and the version of Create from the table above. On Fabric you also need [Fabric API](https://modrinth.com/mod/fabric-api).
-2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.4.0+1.21.1-neoforge.jar`.
+2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.5.0+1.21.1-neoforge.jar`.
 3. In multiplayer, the server and every player need the mod.
 
 <h2><img src="branding/header-config.gif" alt="Tuning" height="66"></h2>

@@ -2,6 +2,13 @@
 
 The publish workflow uses the part under the current `mod.version` as the changelog on CurseForge.
 
+## 0.5.0
+
+Update the server and the players together.
+
+- **Mechanical Arms work with the Crucible Furnace.** Hold the arm and right-click the crucible: one click to take gathers from it, two clicks to put sand or broken glass into it. Gathers keep cooling in the arm's hand, so spin it fast.
+- **Goggles show what is waiting to melt in a Crucible Furnace,** so you can see why it doesn't take anything else.
+
 ## 0.4.0
 
 The server and the players have to update together, because there are new blocks and items.
