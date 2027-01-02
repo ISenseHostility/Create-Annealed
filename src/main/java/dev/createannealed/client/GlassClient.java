@@ -6,6 +6,7 @@ import dev.createannealed.heat.GlassColor;
 import dev.createannealed.heat.GlassHeat;
 import dev.createannealed.heat.GlassTuning;
 import dev.createannealed.item.GlassGatherItem;
+import dev.createannealed.item.HeatData;
 import dev.createannealed.item.HotGlassItem;
 import dev.createannealed.registry.ModItems;
 import net.minecraft.ChatFormatting;
@@ -69,7 +70,8 @@ public final class GlassClient {
         boolean gather = stack.getItem() instanceof GlassGatherItem;
         tooltip.add(Component.empty().append(AnnealedLang.temperature(heat.temperature())).append(" ")
                 .append(AnnealedLang.translate("heat." + stage(heat, gather)).withStyle(ChatFormatting.GRAY)));
-        if (gather)
+        // Glass from a menu or a recipe viewer was never blown, so it has no walls and no stress yet
+        if (gather || HeatData.get(stack) == null)
             return;
 
         tooltip.add(AnnealedLang.translate("wall." + heat.wall().getSerializedName(), heat.wall().yield)

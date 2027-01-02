@@ -1,5 +1,6 @@
 package dev.createannealed.gametest;
 
+import com.google.gson.JsonObject;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
@@ -19,6 +20,7 @@ import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour
 import dev.createannealed.blowing.BlowOutcome;
 import dev.createannealed.blowing.BlowingMachineBlock;
 import dev.createannealed.blowing.BlowingMachineBlockEntity;
+import dev.createannealed.compat.GlassProcesses;
 import dev.createannealed.crucible.CrucibleBlockEntity;
 import dev.createannealed.heat.GlassHeat;
 import dev.createannealed.heat.GlassTuning;
@@ -51,6 +53,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -99,6 +102,8 @@ public final class GlassGameTests {
         ALL.put("a_wrench_can_pick_up_every_machine", new Test(100, GlassGameTests::aWrenchCanPickUpEveryMachine));
         ALL.put("an_arm_feeds_a_crucible_and_takes_gathers", new Test(1200, GlassGameTests::anArmFeedsACrucibleAndTakesGathers));
         ALL.put("goggles_show_what_waits_in_a_crucible", new Test(100, GlassGameTests::gogglesShowWhatWaitsInACrucible));
+        ALL.put("recipe_viewers_see_every_process", new Test(100, GlassGameTests::recipeViewersSeeEveryProcess));
+        ALL.put("every_language_has_every_text", new Test(100, GlassGameTests::everyLanguageHasEveryText));
     }
 
     // --- the heat model ---------------------------------------------------------------------
@@ -469,6 +474,48 @@ public final class GlassGameTests {
         feedCrucible(helper, new ItemStack(Items.SAND, 5));
         String text = goggles(crucible::addToGoggleTooltip);
         check(helper, text.contains("5x "), "The goggles show " + text);
+        helper.succeed();
+    }
+
+    static void recipeViewersSeeEveryProcess(GameTestHelper helper) {
+        // What one gather takes, for everything that melts
+        Map<Item, Integer> melting = new LinkedHashMap<>();
+        for (var page : GlassProcesses.melting()) {
+            page.inputs().forEach(stack -> melting.put(stack.getItem(), stack.getCount()));
+            equal(helper, Set.copyOf(page.usualItems()), page.inputs().stream().map(ItemStack::getItem).collect(Collectors.toSet()),
+                    "what is shown before the tags are there");
+        }
+        equal(helper, melting, Map.of(Items.SAND, 1, Items.RED_SAND, 1, ModItems.SLUMPED_GLASS.get(), 1, ModItems.CULLET.get(), 3), "what melts");
+
+        List<String> blowing = GlassProcesses.blowing().stream().map(b -> b.mold() + " " + b.output()).toList();
+        List<String> wanted = new ArrayList<>();
+        Map.of(ModItems.BOTTLE_MOLD, ModItems.BLOWN_BOTTLE, ModItems.GLOBE_MOLD, ModItems.BLOWN_GLOBE, ModItems.BRICK_MOLD, ModItems.BLOWN_BRICK)
+                .forEach((mold, glass) -> {
+                    for (int count = 1; count <= 3; count++)
+                        wanted.add(mold.get() + " " + new ItemStack(glass.get(), count));
+                });
+        check(helper, blowing.size() == wanted.size() && blowing.containsAll(wanted), "Shown for the Blowing Machine: " + blowing);
+
+        Map<Item, Item> annealing = new LinkedHashMap<>();
+        GlassProcesses.annealing().forEach(a -> annealing.put(a.glass(), a.glass().finished(1).getItem()));
+        equal(helper, annealing, Map.of(ModItems.BLOWN_BOTTLE.get(), Items.GLASS_BOTTLE, ModItems.BLOWN_GLOBE.get(), ModItems.GLASS_GLOBE.get(),
+                ModItems.BLOWN_BRICK.get(), ModItems.GLASS_BRICKS.get()), "what is annealed");
+        helper.succeed();
+    }
+
+    /** With the same number of values to fill in, and with the _marks_ in pairs that Create colors. */
+    static void everyLanguageHasEveryText(GameTestHelper helper) {
+        JsonObject english = TestSupport.language("en_us");
+        for (String code : List.of("de_de", "es_es", "fr_fr", "ja_jp", "pt_br", "ru_ru", "zh_cn")) {
+            JsonObject other = TestSupport.language(code);
+            equal(helper, other.keySet(), english.keySet(), "the texts in " + code);
+            for (String key : english.keySet()) {
+                String text = other.get(key).getAsString(), original = english.get(key).getAsString();
+                check(helper, !text.isBlank(), code + " has nothing for " + key);
+                equal(helper, text.split("%s", -1).length, original.split("%s", -1).length, "parts of " + key + " in " + code);
+                check(helper, text.chars().filter(c -> c == '_').count() % 2 == 0, "Loose _ in " + key + " in " + code);
+            }
+        }
         helper.succeed();
     }
 

@@ -5,7 +5,7 @@ and takes pictures of it.
     python3 tools/client_test.py --accept-eula --only 26.3-fabric    one or more targets, separated by commas
 
 Prints "ok" or "FAILED" for each check. Look at the pictures too, they are in build/test/pictures/<target>. Needs Xvfb,
-ImageMagick and Mesa. Targets run one after the other, because each needs about 6 GB.
+ImageMagick, Pillow and Mesa. Targets run one after the other, because each needs about 6 GB.
 --accept-eula means that you accept the EULA of Minecraft, https://aka.ms/MinecraftEULA, for these servers.
 """
 import argparse
@@ -20,6 +20,8 @@ import sys
 import threading
 import time
 import traceback
+
+from PIL import Image, ImageChops
 
 from harness import *
 
@@ -48,12 +50,18 @@ OPTIONS = {
     "menuBackgroundBlurriness": 0, "showSubtitles": "false", "rawMouseInput": "false", "advancedItemTooltips": "false",
 }
 
+# The game with JEI runs in another language on each target, so that all of them are seen in the real game
+LANGUAGES = {
+    "1.20.1-forge": "de_de", "1.20.1-fabric": "fr_fr", "1.21.1-neoforge": "en_us", "1.21.1-fabric": "es_es", "26.1.2-neoforge": "pt_br",
+    "26.1.2-fabric": "ru_ru", "26.2-neoforge": "zh_cn", "26.2-fabric": "ja_jp", "26.3-neoforge": "de_de", "26.3-fabric": "en_us",
+}
+
 # --- the screen, keyboard and mouse ---------------------------------------------------------------
 
 
 class Screen:
     """An Xvfb with a hand on its keyboard and mouse."""
-    KEYS = {"shift": 0xFFE1, "escape": 0xFF1B, "f1": 0xFFBE, "f3": 0xFFC0}
+    KEYS = {"shift": 0xFFE1, "escape": 0xFF1B, "f1": 0xFFBE, "f3": 0xFFC0, "page down": 0xFF56}
 
     def __init__(self):
         self.xvfb = subprocess.Popen(["Xvfb", DISPLAY, "-screen", "0", "1280x720x24", "-nolisten", "tcp"],
@@ -149,9 +157,9 @@ def game_processes(folder):
     return found
 
 
-def write_options(target, run):
+def write_options(target, run, language):
     run.mkdir(parents=True, exist_ok=True)
-    (run / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items()))
+    (run / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in {**OPTIONS, "lang": language}.items()))
     if re.match(r"26.*-neoforge", target):
         # Create: Adapted takes its textures and sounds from the official jar
         assets = run / "config" / "create-adapted" / "external-assets"
@@ -168,8 +176,8 @@ def write_options(target, run):
 
 
 class Game:
-    def __init__(self, target, screen):
-        self.target, self.screen = target, screen
+    def __init__(self, target, screen, jei_version=None):
+        self.target, self.screen, self.jei_version = target, screen, jei_version
         self.modern = not target.startswith("1.20.1")
         self.run = ROOT / "versions" / target / "run"
         self.pictures = fresh(WORK / "pictures" / target)
@@ -206,17 +214,23 @@ class Game:
         server_properties(folder, PORT)
         self.before_start(folder)
         write_datapack(folder / "world", {"line": line(LINE_Z, self.modern), **self.scenes()})
-        write_options(self.target, self.run)
-        script = WORK / "run.init.gradle.kts"
-        script.write_text(INIT_SCRIPT)
+        self.script = WORK / f"run-{self.target}.init.gradle.kts"
+        self.script.write_text(INIT_SCRIPT)
 
-        self.server = gradle(self.target, "runServer", logs, "server", "-I", str(script))
+        self.server = gradle(self.target, "runServer", logs, "server", "-I", str(self.script))
         self.server.ready()
-        self.client = gradle(self.target, "runClient", logs, "client", "-I", str(script), display=True)
+
+    def join(self, name, language="en_us", *more):
+        write_options(self.target, self.run, language)
+        start = len(self.server.lines)
+        self.client = gradle(self.target, "runClient", WORK / "consoles" / self.target, name, "-I", str(self.script), *more, display=True)
 
         def joined():
             expect(self.client.process.poll() is None, "The game stopped, see build/test/consoles")
-            return self.server.wait(r"(\w+) joined the game", limit=2)[1]
+            broken = next((line for line in self.client.lines if line and "Missing or unsupported mandatory dependencies" in line), None)
+            if broken:
+                raise RuntimeError(f"The game can't load its mods, see build/test/consoles: {broken}")
+            return self.server.wait(r"(\w+) joined the game", start, limit=2)[1]
         end = time.time() + 900
         while True:
             try:
@@ -236,14 +250,17 @@ class Game:
             (folder / "config" / f"{ID}.properties").write_text("blowing.maxTemperature=960\n")
             (self.run / "config" / f"{ID}.properties").unlink(missing_ok=True)
 
+    def close_client(self):
+        for pid in game_processes(self.run):
+            os.kill(pid, 15)
+        try:
+            self.client.process.wait(60)
+        except subprocess.TimeoutExpired:
+            self.client.kill()
+
     def close(self):
         if self.client:
-            for pid in game_processes(self.run):
-                os.kill(pid, 15)
-            try:
-                self.client.process.wait(60)
-            except subprocess.TimeoutExpired:
-                self.client.kill()
+            self.close_client()
         if self.server:
             try:
                 self.server.send("stop")
@@ -297,10 +314,11 @@ class Game:
             found[name] = found.get(name, 0) + count
         return found
 
-    def give(self, slot, name, count=1, temperature=None, stress=0.0, wall="normal"):
+    def give(self, slot, name, count=1, temperature=None, stress=0.0, wall="normal", later=0):
+        """Glass only starts to cool {later} ticks from now."""
         data = ""
         if temperature:
-            heat = f'{{temperature:{temperature}f,stress:{stress}f,wall:"{wall}",time:{self.server.time()}L}}'
+            heat = f'{{temperature:{temperature}f,stress:{stress}f,wall:"{wall}",time:{self.server.time() + later}L}}'
             data = f"[{ID}:glass_heat={heat}]" if self.modern else f"{{GlassHeat:{heat}}}"
         self.command(f"item replace entity {self.player} {slot} with {name}{data} {count}")
 
@@ -635,9 +653,106 @@ class Game:
         if re.match(r"26.*-fabric", self.target):
             self.check("the game uses the settings of the server", self.client.wait, "Using the settings of this server", 0, 10)
 
+    def jei(self):
+        """What the machines do, in JEI, and the texts in another language. This game is closed again before the other one starts."""
+        minecraft, _, loader = self.target.rpartition("-")
+        version, language = self.jei_version or newest_version("jei", minecraft, loader)["version_number"], LANGUAGES[self.target]
+        self.say("--", f"with JEI {version} in {language}")
+        more = [f"-Pjei={version}"]
+        if loader == "fabric":
+            # JEI wants a newer one than we build with
+            more += [f"-Pdeps.fabric_api={newest_version('fabric-api', minecraft, 'fabric')['version_number']}", f"-Pdeps.fabric_loader={fabric_meta('loader')}"]
+        elif loader == "neoforge":
+            more += [f"-Pdeps.neoforge={neoforge_with_jei(self.target)}"]
+        if self.check("the game joins with JEI", self.join, "client-jei", language, *more) is None and self.failed:
+            return
+        self.command("gamemode survival @a")
+        self.empty()
+        self.stand(-8.5, Y, 40.5, 0, 0)
+        # JEI shows recipes for R and uses for U
+        # The first four have no tags, so JEI has nothing to open for them but our own pages
+        pages = [("glass_gather", "r"), ("blown_globe", "r"), ("blown_globe", "u"), ("bottle_mold", "u"), ("cullet", "r"), ("slumped_glass", "r")]
+        machines = ["crucible_furnace", "blowing_machine", "annealing_tunnel"]
+        pages += [(name, "u") for name in machines]
+        for slot, (name, _) in enumerate(pages):
+            self.give(f"hotbar.{slot}", f"{ID}:{name}", temperature=900 if name in ("glass_gather", "blown_globe") else None, later=24000)
+        self.give("inventory.0", "minecraft:spawner")
+        time.sleep(1)
+        self.screen.press("e")
+        time.sleep(2)
+
+        def hover(slot, row=142):
+            self.screen.move(640 - 176 + 2 * (8 + 18 * slot + 8), 360 - 166 + 2 * (row + 8))
+            time.sleep(0.5)
+
+        # Some versions of JEI start with the tags of a block. Nothing is made from a spawner, so that is all it could show
+        hover(0, 84)
+        before = self.shoot("jei-before")
+        for _ in range(3):
+            self.screen.press("u")
+            time.sleep(2)
+            shows_tags = difference(before, self.shoot("jei-tags")) > 0.15
+            if shows_tags:
+                self.screen.press("escape")
+                time.sleep(1)
+                break
+        before.unlink()
+        self.say("--", "JEI shows tags" if shows_tags else "JEI shows no tags")
+
+        def page(slot, name, key):
+            hover(slot)
+
+            def changes(press, least):
+                before = self.shoot("jei-before")
+
+                def changed():
+                    share = difference(before, self.shoot(f"jei-{name}-{key}"))
+                    expect(share > least, f"Nothing opens, only {share:.0%} of the screen changed")
+
+                def pressed():
+                    press()
+                    until(changed, 6)
+                try:
+                    # A slow game can miss a key, and a player would press it again
+                    until(pressed, 30)
+                finally:
+                    before.unlink()
+
+            def next_category():
+                self.screen.hold("shift")
+                self.screen.press("page down")
+                self.screen.release("shift")
+            changes(lambda: self.screen.press(key), 0.15)
+            if name in machines and shows_tags:
+                # Without our pages there would be nothing after the tags
+                changes(next_category, 0.03)
+            time.sleep(1)
+            self.shoot(f"jei-{name}-{key}")
+            self.screen.press("escape")
+            time.sleep(1)
+        for slot, (name, key) in enumerate(pages):
+            self.check(f"JEI has a page for {key.upper()} on {name}", page, slot, name, key)
+        self.screen.hold("shift")
+        for name in machines:
+            hover(pages.index((name, "u")))
+            self.shoot(f"{language}-tooltip-{name}")
+        self.screen.release("shift")
+        self.screen.press("e")
+        self.check("the log with JEI is clean", self.no_complaints, self.client)
+        self.empty()
+        self.close_client()
+        self.client = None
+
     def no_complaints(self, process):
         found = process.complaints()
         expect(not found, "The log complains:\n    " + "\n    ".join(found[:15]))
+
+
+def difference(one, other):
+    """The share of the middle of two pictures that isn't the same."""
+    a, b = (Image.open(file).convert("L").crop((320, 60, 960, 660)) for file in (one, other))
+    changed = ImageChops.difference(a, b).histogram()
+    return sum(changed[16:]) / sum(changed)
 
 
 def sheet(game):
@@ -648,11 +763,19 @@ def sheet(game):
                         str(game.pictures.parent / f"{game.target}.png")], check=False)
 
 
-def test(target):
+def test(target, jei_version=None):
     screen, began = Screen(), time.time()
-    game = Game(target, screen)
+    game = Game(target, screen, jei_version)
     try:
-        if game.check("the game joins a server", game.start) is None and game.failed:
+        if game.check("the server starts", game.start) is None and game.failed:
+            return game
+        game.jei()
+        if jei_version:
+            return game
+        if game.client:
+            game.close_client()
+        failed = len(game.failed)
+        if game.check("the game joins a server", game.join, "client") is None and len(game.failed) > failed:
             return game
         game.play()
         if re.match(r"26.*-fabric", target):
@@ -676,13 +799,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--accept-eula", action="store_true")
     parser.add_argument("--only", default=",".join(TARGETS))
+    parser.add_argument("--jei", help="only test the pages in JEI, with this version instead of the newest one")
     options = parser.parse_args()
     if not options.accept_eula:
         sys.exit("Read https://aka.ms/MinecraftEULA and add --accept-eula if you accept it.")
     chosen = options.only.split(",")
     if unknown := [t for t in chosen if t not in TARGETS]:
         sys.exit(f"Unknown: {', '.join(unknown)}. Pick from {', '.join(TARGETS)}")
-    games = [test(target) for target in chosen]
+    games = [test(target, options.jei) for target in chosen]
     failed = [f"{g.target}: {what}" for g in games for what in g.failed]
     print(f"\n{sum(g.passed for g in games)} checks passed on {len(games)} targets, {len(failed)} failed.")
     print("\n".join(failed))

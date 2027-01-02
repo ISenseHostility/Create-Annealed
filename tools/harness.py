@@ -74,15 +74,38 @@ def fetch(url, name=None):
     return file
 
 
-def modrinth(project, minecraft, loader):
-    """The newest file of a Modrinth project for one version and loader."""
+def fabric_meta(kind):
+    """The newest version of Fabric's loader or installer."""
+    return next(v["version"] for v in json.loads(get(f"https://meta.fabricmc.net/v2/versions/{kind}")) if v["stable"])
+
+
+def newest_version(project, minecraft, loader):
+    """The newest version of a Modrinth project for one version and loader."""
     query = urllib.parse.urlencode({"game_versions": json.dumps([minecraft]), "loaders": json.dumps([loader])})
     versions = json.loads(get(f"https://api.modrinth.com/v2/project/{project}/version?{query}"))
     if not versions:
         raise Failure(f"Modrinth has no {project} for {minecraft} on {loader}")
-    newest = max(versions, key=lambda v: v["date_published"])
+    return max(versions, key=lambda v: v["date_published"])
+
+
+def modrinth(project, minecraft, loader):
+    """The newest file of a Modrinth project for one version and loader."""
+    newest = newest_version(project, minecraft, loader)
     file = next((f for f in newest["files"] if f["primary"]), newest["files"][0])
     return fetch(file["url"], f"{project}-{minecraft}-{file['filename']}")
+
+
+def neoforge_with_jei(target):
+    """The NeoForge that the newest JEI accepts."""
+    return TARGETS[target].get("test.neoforge", TARGETS[target].get("deps.neoforge"))
+
+
+def jei(minecraft, loader):
+    """The newest JEI, and the library that it needs."""
+    needs = newest_version("jei", minecraft, loader).get("dependencies", [])
+    fabric_api = "P7dR8mSH"  # every server on Fabric has that already
+    return [modrinth("jei", minecraft, loader), *(modrinth(d["project_id"], minecraft, loader) for d in needs
+                                                  if d["dependency_type"] == "required" and d["project_id"] != fabric_api)]
 
 
 def create_adapted(minecraft):

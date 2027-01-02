@@ -45,9 +45,8 @@ def install(combination):
         return folder
     fresh(folder)
     if loader == "fabric":
-        newest = lambda kind: next(v["version"] for v in json.loads(get(f"https://meta.fabricmc.net/v2/versions/{kind}")) if v["stable"])
-        fabric = newest("loader")
-        url = f"https://meta.fabricmc.net/v2/versions/loader/{minecraft}/{fabric}/{newest('installer')}/server/jar"
+        fabric = fabric_meta("loader")
+        url = f"https://meta.fabricmc.net/v2/versions/loader/{minecraft}/{fabric}/{fabric_meta('installer')}/server/jar"
         shutil.copy(fetch(url, f"fabric-server-{minecraft}-{fabric}.jar"), folder / "server.jar")
     else:
         if combination == FUSED:
@@ -55,7 +54,7 @@ def install(combination):
         elif loader == "forge":
             version, base = props["deps.forge"], "https://maven.minecraftforge.net/net/minecraftforge/forge"
         else:
-            version, base = props["deps.neoforge"], "https://maven.neoforged.net/releases/net/neoforged/neoforge"
+            version, base = neoforge_with_jei(target), "https://maven.neoforged.net/releases/net/neoforged/neoforge"
         name = f"{base.rsplit('/', 1)[1]}-{version}-installer.jar"
         installer = fetch(f"{base}/{version}/{name}", f"{'neo' if combination == FUSED else ''}{name}")
         for attempt in range(4):
@@ -70,13 +69,13 @@ def install(combination):
     return folder
 
 
-def prepare(combination, name, jar):
+def prepare(combination, name, jar, *more):
     folder = WORK / "runs" / combination / name
     if folder.exists():
         shutil.rmtree(folder)
     shutil.copytree(install(combination), folder, copy_function=os.link, symlinks=True)
     (folder / "mods").mkdir()
-    for mod in dependencies(target_of(combination), combination.rpartition("-")[2]):
+    for mod in [*dependencies(target_of(combination), combination.rpartition("-")[2]), *more]:
         shutil.copy(mod, folder / "mods")
     use_jar(folder, jar)
     write_eula(folder)
@@ -362,7 +361,9 @@ def arm(server, report, combination):
 def first_world(combination, jar, report):
     """A new world: do the lines work, does everything survive a restart, and does a changed setting work?"""
     modern = not combination.startswith("1.20.1")
-    folder = prepare(combination, "new", jar)
+    # This server also has JEI, which is optional. The other one runs without it
+    minecraft, _, loader = target_of(combination).rpartition("-")
+    folder = prepare(combination, "new", jar, *jei(minecraft, loader))
     write_datapack(folder / "world", {"build": [c for z, options, _ in LINES.values() for c in line(z, modern, **options)],
                                       "pushed": pushed_rows(modern)})
     server = start(combination, folder, "1")

@@ -16,7 +16,8 @@
   "entrypoints": {
     "main": ["dev.createannealed.platform.fabric.FabricEntry"],
     "fabric-gametest": ["dev.createannealed.gametest.legacy.GlassTestLoader"],
-    "client": ["dev.createannealed.platform.fabric.${generation}.FabricClientEntry"]
+    "client": ["dev.createannealed.platform.fabric.${generation}.FabricClientEntry"],
+    "jei_mod_plugin": ["dev.createannealed.compat.AnnealedJei"]
   },
   "mixins": ["create_annealed.mixins.json"],
   "depends": {

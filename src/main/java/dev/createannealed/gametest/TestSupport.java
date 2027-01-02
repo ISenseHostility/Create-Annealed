@@ -1,5 +1,8 @@
 package dev.createannealed.gametest;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.createannealed.CreateAnnealed;
 import dev.createannealed.util.SaveData;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -10,6 +13,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 
 /** What the tests need and what is different in every version of Minecraft. */
 final class TestSupport {
@@ -29,6 +37,17 @@ final class TestSupport {
         //?} else {
         /*return new ResourceLocation(namespace, path);
         *///?}
+    }
+
+    /** All texts of one language. */
+    static JsonObject language(String code) {
+        try (var file = TestSupport.class.getResourceAsStream("/assets/" + CreateAnnealed.ID + "/lang/" + code + ".json")) {
+            if (file == null)
+                throw new IllegalStateException("There are no texts for " + code);
+            return JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Whether there is a recipe for the item that can really be made. */

@@ -17,6 +17,22 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = javaVersion
 }
 
+// JEI is optional: we only need its API to compile. -Pjei=<version> also adds that version to the game.
+repositories {
+    exclusiveContent {
+        forRepository { maven("https://maven.blamejared.com") }
+        filter { includeGroup("mezz.jei"); includeGroup("net.mezzdev.config") }
+    }
+}
+dependencies {
+    "compileOnly"("mezz.jei:jei-$minecraft-common-api:${property("deps.jei")}") { isTransitive = false }
+    providers.gradleProperty("jei").orNull?.let { version ->
+        // Newer versions of JEI also need its config library
+        for (mod in listOf("mezz.jei:jei-$minecraft-$loader:$version", "net.mezzdev.config:mezz_config-$minecraft-$loader:[0.6.10,1.0.0)"))
+            (if (loader == "neoforge" || modern) "runtimeOnly" else "modRuntimeOnly")(mod) { isTransitive = false }
+    }
+}
+
 // Code for other loaders and for the other generation of Minecraft's renderer is left out as a whole.
 // Smaller differences are handled by Stonecutter conditions inside the files.
 extensions.getByType<SourceSetContainer>()["main"].java {

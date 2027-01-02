@@ -44,7 +44,7 @@ public class CrucibleBlockEntity extends SmartBlockEntity implements WorldlyCont
     private static final int[] SLOTS = {OUTPUT, INPUT};
 
     /** Molten glass is counted in thirds of a gather, because that is what one cullet is worth. */
-    private static final int UNITS_PER_GATHER = 3;
+    public static final int UNITS_PER_GATHER = 3;
     private static final int CAPACITY = 8 * UNITS_PER_GATHER;
     private static final int MELT_TICKS = 40;
     /**

@@ -63,5 +63,16 @@
   "create_annealed.heat.cold": "cold",
   "create_annealed.heat.soft": "soft, needs annealing",
   "create_annealed.heat.straining": "building up stress",
-  "create_annealed.heat.set": "set"
+  "create_annealed.heat.set": "set",
+  "create_annealed.jei.melting": "Melting Glass",
+  "create_annealed.jei.melting.heat": "The crucible has to be %s or hotter, over a fuelled Blaze Burner.",
+  "create_annealed.jei.blowing": "Glassblowing",
+  "create_annealed.jei.blowing.below": "Machine below %s RPM",
+  "create_annealed.jei.blowing.from": "Machine from %s RPM",
+  "create_annealed.jei.blowing.heat": "Gather from %s to %s",
+  "create_annealed.jei.annealing": "Annealing",
+  "create_annealed.jei.annealing.heat": "Has to go in above %s and stay in until %s.",
+  "create_annealed.jei.annealing.otherwise": "In open air it can shatter.",
+  "create_annealed.jei.cullet": "Broken glass. Gathers break when they reach the Blowing Machine too cold, or when nobody uses them in time. Blown glass can shatter when it cools down outside of an Annealing Tunnel.\n\nThree cullet melt into one new gather.",
+  "create_annealed.jei.slumped_glass": "A gather that was still too hot when it reached the Blowing Machine. Put the machine further away from the crucible, or slow down the belt.\n\nIt melts into one new gather."
 }
