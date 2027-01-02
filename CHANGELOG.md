@@ -2,6 +2,12 @@
 
 The publish workflow uses the part under the current `mod.version` as the changelog on CurseForge.
 
+## 0.6.0
+
+- **JEI shows what the machines do.** With [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) installed, it has pages for melting, glassblowing and annealing: what goes in, what comes out, and which temperature and speed it takes. Press U on a mold or a machine, or R on anything made of glass. Newer versions of JEI open the tags of a block first, and our page is on the next tab. The numbers follow the settings of your server. Cullet and Slumped Glass explain what went wrong. JEI stays optional.
+- **The mod now speaks seven more languages:** German, Spanish, French, Brazilian Portuguese, Russian, Simplified Chinese and Japanese. Nobody who speaks them has checked the translations yet, so please [report](https://github.com/ISenseHostility/Create-Annealed/issues) what sounds wrong.
+- Hot glass in the creative menu no longer claims to have normal walls, because it wasn't blown yet.
+
 ## 0.5.0
 
 Update the server and the players together.

@@ -51,6 +51,10 @@ Nothing is lost for good: slumped and shattered glass goes straight back into th
 
 Made a mistake? Sneak and right-click a machine with Create's Wrench to pick it up.
 
+With [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) installed, press <kbd>U</kbd> on a mold or a machine, or <kbd>R</kbd> on glass, to see what goes in, what comes out, and which temperature and speed it takes. Newer versions of JEI open the tags of a block first, and our page is on the next tab. JEI is optional, and needs to be at least 15.20 on 1.20.1, 19.21 on 1.21.1, 29.5 on 26.1.2, 30.2 on 26.2 or 31.14 on 26.3.
+
+The mod is in English, German, Spanish, French, Brazilian Portuguese, Russian, Simplified Chinese and Japanese. Found a mistake in a translation? The texts are in [`src/main/resources/assets/create_annealed/lang`](src/main/resources/assets/create_annealed/lang).
+
 <h2><img src="branding/header-first-line.gif" alt="Your first line" height="66"></h2>
 
 One straight row with a belt that is 17 blocks long and runs at **16 RPM**:
@@ -124,7 +128,7 @@ Create: Adapted also needs the official Create 6.0.10 jar for 1.21.1 as a source
 <h2><img src="branding/header-install.gif" alt="Installing" height="66"></h2>
 
 1. Install the loader and the version of Create from the table above. On Fabric you also need [Fabric API](https://modrinth.com/mod/fabric-api).
-2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.5.0+1.21.1-neoforge.jar`.
+2. Put the jar that matches **both** your Minecraft version and your loader into `mods`. The name tells you which one it is: `create-annealed-0.6.0+1.21.1-neoforge.jar`.
 3. In multiplayer, the server and every player need the mod.
 
 <h2><img src="branding/header-config.gif" alt="Tuning" height="66"></h2>
@@ -147,17 +151,22 @@ One source tree for every version, with [Stonecutter](https://stonecutter.kikugi
 ./gradlew -Ptargets=1.20.1-forge :1.20.1-forge:build
 # play it
 ./gradlew :1.21.1-neoforge:runClient
+# the same with a version of JEI
+./gradlew -Pjei=19.76.1.484 :1.21.1-neoforge:runClient
 # the tests, which build real lines in a headless server
 ./gradlew :1.21.1-neoforge:runGameTestServer
 # the finished jars on real servers, and the real game without a screen
 python3 tools/test_jars.py --accept-eula --only 1.21.1-neoforge
 python3 tools/client_test.py --accept-eula --only 1.21.1-neoforge
+# only the pages in JEI, with an older version of it
+python3 tools/client_test.py --accept-eula --only 1.21.1-neoforge --jei 19.21.0.247
 ```
 
 | Folder | What is in it |
 |---|---|
 | `versions/<target>/gradle.properties` | Dependencies of one Minecraft version and loader |
 | `src/main/java/…/heat` | How glass cools. Every balance number is in `GlassTuning` |
+| `src/main/java/…/compat` | The pages for JEI |
 | `src/main/java/…/platform` | The little that is different on each loader |
 | `src/main/resources` | Recipes, models and tags, written for 1.21.1. `AdaptResources` converts them for the rest |
 | `tools` | Tests that run the finished jars and the real game |
